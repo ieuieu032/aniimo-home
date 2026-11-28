@@ -311,8 +311,13 @@ function cxApplyShare(x){ try{ const lv=String(x&&x.lv); if(!x||x.v!==1||!CXMETA
     state.lv=lv; state.cx=true; CX.cond[lv]=d; CX.res=null; CX.why=[]; CX.msg="共有された条件を読み込みました。「計算する」を押すと配置が出ます。"; return true; }catch(e){ return false; } }
 document.getElementById("view").addEventListener("click",e=>{ if(e.target.id!=="cx-share") return; const url=cxShareUrl(), done=()=>{ CX.shareMsg="リンクをコピーしました。送りたい人に貼り付けてください。"; CX.shareUrl=""; render(); }, fail=()=>{ CX.shareMsg="コピーできなかったので、下のリンクを長押し(右クリック)でコピーしてください。"; CX.shareUrl=url; render(); };
   try{ navigator.clipboard.writeText(url).then(done,fail); }catch(err){ fail(); } });
+let CXRESTORED=false;
+function cxKeep(){ try{ localStorage.setItem("aniimo-home3",JSON.stringify(state)); localStorage.setItem("aniimo-cxcond",JSON.stringify(CX.cond)); }catch(e){} }
+function cxRestore(){ try{ const o=JSON.parse(localStorage.getItem("aniimo-cxcond")||"null"); if(!o||typeof o!=="object") return; const lv0=state.lv, cx0=state.cx;
+  for(const lv in o) cxApplyShare({v:1,lv,c:o[lv]}); state.lv=lv0; state.cx=cx0; CX.msg=""; CX.res=null; CX.why=[]; }catch(e){} }
 function render(){
   ibClose();
+  if(!CXRESTORED){ CXRESTORED=true; cxRestore(); }
   if(CXSHARE){ const x=CXSHARE; CXSHARE=null; if(cxApplyShare(x)){ try{ history.replaceState(null,"",location.href.split("#")[0]); }catch(e){} } }
   if(CX.busy&&(!state.cx||cxKey()!==CX.key)) cxStop();   // 11/23 ユーザー: 計算中に条件を変えたら止める
   if(!state.cx){ render0(); cxToggle(); return; }
@@ -324,6 +329,7 @@ function render(){
     document.querySelectorAll("#view .cxhide").forEach(e=>e.remove());
   } else { document.getElementById("view").innerHTML=""; document.querySelectorAll("#seg-level button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lv===state.lv)); }
   cxPanel(); cxToggle();
+  cxKeep();
 }
 document.getElementById("view").addEventListener("click",e=>{const b=e.target.closest("[data-cx]"); if(b){state.cx=b.dataset.cx==="1"; render(); return;} const w=e.target.closest("[data-cxsw]"); if(w){cxCond().sw=w.dataset.cxsw==="1"; render(); return;} if(e.target.closest("#cx-go")) cxRun();});
 // 11/24 ユーザー: 必ず含める品物を名前で探す。ひらがな/カタカナ・全角/半角・記号の違いは無視、漢字は読みでも探せる
