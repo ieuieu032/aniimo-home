@@ -186,6 +186,67 @@ function cxFlSetC(c,f,l,t){ const m=CXMETA[state.lv], a=(m.fl||[]).find(x=>x[0]=
 const MXT=` <span class="tag mx">最大</span>`;
 function subHr(p){ const h=p*24/100; return h<10?String(Math.max(0.1,Math.round(h*10)/10)):String(Math.round(h)); }
 // 11/28 使う台が施設の台数より少ないとき(自分の条件で計算では、持っている台数)
+// 11/29 ユーザー: ヒーター・クーラーの置き方の例(計算して図に)
+const ENVL={w:null,res:{},busy:null,t0:0,seed:{},tm:null};
+const ENV_FAC10=["潮の砂城","星降るハンモック","花舞風車"];
+function envSpec(X){
+  const devs=[],groups=[]; let ov=false;
+  for(const [nm,rows] of (X.areas||[])) for(const r of rows){
+    const sub=r.sub||"";
+    if(r.fac==="ヒーター"||r.fac==="クーラー"){ for(let i=0;i<r.n;i++) devs.push({t:(r.fac==="ヒーター"?"H":"C")+r.p,w:r.fac==="ヒーター"?2:4}); continue; }
+    if(!/範囲(内に|にかかる所に)/.test(sub)) continue;
+    const m=[...sub.matchAll(/(ヒーター|クーラー)\((暖かい|猛暑|涼しい|凍結)\)/g)]; if(!m.length) continue;
+    const s=nm==="畑"?4:nm==="森（植林地）"?8:(ENV_FAC10.includes(r.fac)?10:0); if(!s) continue;
+    const need=m.map(x=>(x[1]==="ヒーター"?"H":"C")+x[2]); if(need.length>1) ov=true;
+    groups.push({s,n:r.n,need,key:groups.length,area:nm,p:r.p||"",fac:r.fac||"",sub});
+  }
+  if(!ov||!devs.length) return null;
+  return {devs,groups,key:JSON.stringify([devs,groups.map(g=>[g.s,g.n,g.need])])};
+}
+const ENV_COL={"H猛暑":"#E4572E","H暖かい":"#F2A541","C涼しい":"#4EA8DE","C凍結":"#2F5DA8"};
+function envCol(need){ return need.length>1?"#9B6BD3":(ENV_COL[need[0]]||"#888"); }
+function envSVG(sp,r){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  const ext=(a,b,c,d)=>{x0=Math.min(x0,a);y0=Math.min(y0,b);x1=Math.max(x1,c);y1=Math.max(y1,d);};
+  for(const d of r.devs) ext(d.r[0],d.r[1],d.r[2],d.r[3]); for(const it of r.items) ext(it.x,it.y,it.x+it.s-1,it.y+it.s-1);
+  x0-=1;y0-=1;x1+=1;y1+=1; const W=x1-x0+1,H=y1-y0+1;
+  let g=`<svg class="envsvg" viewBox="${x0} ${y0} ${W} ${H}" role="img" aria-label="置き方の例" style="aspect-ratio:${W}/${H}">`;
+  g+=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" class="envbg"/>`;
+  let gl=""; for(let x=x0;x<=x1+1;x++) gl+=`M${x} ${y0}V${y1+1}`; for(let y=y0;y<=y1+1;y++) gl+=`M${x0} ${y}H${x1+1}`;
+  g+=`<path d="${gl}" class="envgrid"/>`;
+  for(const d of r.devs){ const c=ENV_COL[d.t]||"#888"; g+=`<rect x="${d.r[0]}" y="${d.r[1]}" width="${d.r[2]-d.r[0]+1}" height="${d.r[3]-d.r[1]+1}" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-width=".25" stroke-dasharray=".8 .5"/>`; }
+  for(const it of r.items){ const G=sp.groups[it.key], c=envCol(G.need);
+    g+=`<rect x="${it.x+.12}" y="${it.y+.12}" width="${it.s-.24}" height="${it.s-.24}" rx=".4" fill="${c}" fill-opacity=".38" stroke="${c}" stroke-width=".22"/>`;
+    g+=`<text x="${it.x+it.s/2}" y="${it.y+it.s/2}" class="envnum" font-size="${it.s>=8?2.6:1.9}" dominant-baseline="central" text-anchor="middle">${it.key+1}</text>`; }
+  for(const d of r.devs){ const c=ENV_COL[d.t]||"#888"; g+=`<rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.w}" fill="${c}" stroke="#fff" stroke-width=".2"/>`; }
+  return g+`</svg>`;
+}
+function envBlock(X){
+  const sp=envSpec(X); if(!sp) return "";
+  const k=sp.key+"|"+(ENVL.seed[sp.key]||0), res=ENVL.res[k], busy=ENVL.busy===k;
+  const devN={}; for(const d of sp.devs) devN[d.t]=(devN[d.t]||0)+1;
+  const devLeg=Object.entries(devN).map(([t,n])=>`<li><span class="envsw dev" style="background:${ENV_COL[t]}"></span><span>${t[0]==="H"?"ヒーター":"クーラー"}</span><span class="envp">(<span>${t.slice(1)}</span>)</span> ×${n}</li>`).join("");
+  const grLeg=sp.groups.map(G=>`<li><span class="envsw num" style="background:${envCol(G.need)}">${G.key+1}</span><span>${esc(G.fac||G.p)}</span>${G.fac&&G.p?`<span class="envp">(<span>${esc(G.p)}</span>)</span>`:""} ×${G.n}<small><span>${esc(G.sub)}</span></small></li>`).join("");
+  let body="";
+  if(busy) body=`<p class="envmsg"><span class="cxspin"></span><span>計算中…</span> <span class="envsec">${Math.floor((Date.now()-ENVL.t0)/1000)}</span><span>秒</span></p>`;
+  else if(res===null) body=`<p class="envmsg">この配置は、ほかの設備の範囲にかからないように全部を並べる置き方が見つかりませんでした。</p><p><button type="button" class="cxbtn envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">もう一度計算する</button></p>`;
+  else if(res) body=`<div class="envfig">${envSVG(sp,res)}</div><ul class="envleg">${devLeg}${grLeg}</ul><p class="foot">何もない平らな土地に置いた場合の例です(1目盛り=1マス、点線の四角=設備の範囲)。範囲に1マスでもかかれば効果があり、ほかの設備の範囲にはかからないように置いています(暖かい同士は猛暑になり、猛暑と猛暑・猛暑と暖かいが重なると、どの温度帯でもなくなるため)。全体の広さは約${res.box[2]}×${res.box[3]}マスです。</p><p><button type="button" class="cxbtn envgo sub" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">別の例を計算する</button></p>`;
+  else body=`<p>ヒーター・クーラーを使う畑・森・施設が全部収まる置き方を計算して、図で出します(10〜20秒ほどかかります)。</p><p><button type="button" class="cxbtn envgo" data-envgo="${encodeURIComponent(sp.key)}">配置例を計算</button></p>`;
+  ENVL.cur=sp;
+  return `<section class="area envlay" id="envlay"><h3>ヒーター・クーラーの置き方の例</h3>${body}</section>`;
+}
+function envRun(next){
+  const sp=ENVL.cur; if(!sp||ENVL.busy) return;
+  if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
+  const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=ea852149d2"); }catch(e){ return; }
+    ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; clearInterval(ENVL.tm); render(); }; }
+  ENVL.busy=k; ENVL.t0=Date.now(); render();
+  ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
+  ENVL.w.postMessage({type:"envlay",id:k,devs:sp.devs,groups:sp.groups.map(g=>({s:g.s,n:g.n,need:g.need,key:g.key})),opt:{ms:8000,maxMs:20000,enough:20,seed:1+(ENVL.seed[sp.key]||0)*7919}});
+}
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-envgo]"); if(!b) return; envRun(!!b.dataset.envnext); });
+
 function procAll(PG){ const fl=((CXMETA[state.lv]||{}).fl||[]).filter(x=>x[1]==="u"&&x[4]==="k"); if(!fl.length) return PG;
   const by={}; PG.forEach(P=>{ (by[P.f]=by[P.f]||{f:P.f,gs:[]}).gs.push(...P.gs); });
   const out=[]; for(const a of fl){ let tot=a[2]; if(state.cx){ try{ tot=cxFlU(cxCond(),a).filter(l=>l>0).length; }catch(e){} } const P=by[a[0]]||{f:a[0],gs:[]}; delete by[a[0]]; if(!tot&&!P.gs.length) continue; P.idle=Math.max(0,tot-P.gs.length); out.push(P); }
@@ -254,7 +315,7 @@ function cxRun(){
   const ms=c.must.filter(Boolean); if(ms.length) cond.must=ms.map(it=>{const sum={}; for(const [k,d,mul,o] of cxTree(it,c.own[it]||{})) if(o) sum[k]=(sum[k]||0)+mul; return {item:it, perDay:40, owned:Object.entries(sum)};});
   if(cond.must) cond.resOff=[...new Set(cond.must.flatMap(x=>x.owned.map(o=>o[0])))];   // 11/24 ユーザー: 持っている材料は取り合いの余りを残さなくてよい
   for(const n of m.sp) if(!c.sp[n]){const k=CXSP[n]; if(k==="作") cond.noRecipe.push(n); else cond.noVarPrefix.push(k);}
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=c49e3aaca5"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=ea852149d2"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="step"){CX.n=d.n; if(d.p!==undefined) CX.p=Math.max(CX.p||0,d.p); cxTick(); return;}
       if(d.type==="final"){CX.res={key:CX.key,o:d.o,final:true}; CX.busy=false; clearInterval(CX.tm); CX.msg=`計算が終わりました(${(d.ms/1000).toFixed(1)}秒)。`; render(); return;}
@@ -403,9 +464,9 @@ ${(d.made.some(x=>x.note)||d.stock.length)?`<p class="foot" style="margin:4px 0 
     const total = rows.reduce((a,r)=>a+r.n,0);
     const unit = name==="アニモを占有する施設"?"":`<small>計${total}枠</small>`;
     h+=`<section class="area"><h3>${esc(name)} ${unit}${name==="アニモを占有する施設"?IBH(`<span class="ibp">アニモを置いたままにして動かす施設です。ここに置くアニモ(アニモ編成の「固定枠」)は、ほかの作業をしません。</span><span class="ibp"><b>電力</b>:電力モードで動かします(アニモはいりません)。</span>`):(!h.includes("data-ibenv")&&rows.some(r=>/の範囲/.test(r.sub||"")))?`<span data-ibenv></span>`+IBH(`<span class="ibp"><b>猛暑・十分な日光など</b>:ヒーター・クーラー・日光ランプの範囲に置く(植える)ものです。</span>`):""}</h3><div class="rows">${name==="アニモを占有する施設"?occHTML(rows):rows.map(r=>rowHTML(r)).join("")}</div></section>`;
-    if(!h.includes('class="ovfig"')&&rows.some(r=>(r.sub||"").includes("両方の範囲にかかる所に"))) h+=`<details class="ovfig"><summary>ヒーターとクーラーの両方の範囲にかける置き方の例(図)</summary><div class="ovbody">${OV_SVG}</div></details>`;
     if(G2&&state.lv==="11"&&state.k===0&&name==="畑") h+=`<figure class="lampfig"><img src="${LAMP_IMG}" alt="日光ランプ1台の範囲に、クルミ2枠とラベンダー18枠を入れる置き方の例" loading="lazy"><figcaption>クルミ2枠とラベンダー18枠は、日光ランプ1台の範囲にこのように置くと収まります(範囲に少しでもかかっていれば効果があります)。</figcaption></figure>`;
   }
+  h+=envBlock(X);
   if(X.proc&&X.proc.length){
     h+=`<section class="area"><h3>加工 <small>レシピをセットする施設</small>${IBH(`<span class="ibp"><b>ー</b>:その台は使いません。</span><span class="ibp"><b>電力</b>:電力モードで動かします(アニモはいりません)。</span><span class="ibp"><b>電力不可</b>:電力モードにできないレシピです。</span><span class="ibp"><b>食料にも</b>:作った分の一部を食料箱に入れます。</span>`)}</h3><div class="rows">${(()=>{const MG=a=>{const o=[];a.forEach(g=>{const l=o[o.length-1];if(l&&JSON.stringify(l[0])===JSON.stringify(g))l[1]++;else o.push([g,1]);});return o;};const PG0=[];X.proc.forEach(g=>{const l=PG0[PG0.length-1];if(l&&l.f===g.f)l.gs.push(g);else PG0.push({f:g.f,gs:[g]});});const PG=procAll(PG0);return PG.map(P=>`<div class="row proc"><div class="p">${esc(P.f)}</div><div class="to">${MG(P.gs).flatMap(([g,cn])=>Array.from({length:cn},(_,k)=>[g,cn-1-k])).map(([g,k])=>`<div class="unit">${g.items.map(it=>`<div>${g.lv?`<span class="lvb">Lv.${g.lv}</span>`:""}${WI(it.r)}${it.sub?(it.own?`<span class="tag swfree">サブ・材料を使い切ってOK</span>`:`<span class="tag swr">サブ・1日に約${subHr(it.pct)}時間まで</span>`):it.pct?`<span class="tag swr">1日に約${subHr(it.pct)}時間</span>`:""}${it.main?`<span class="tag swfree">メイン・セットしっぱなしでOK</span>`:it.free?`<span class="tag swfree">セットしっぱなしでOK</span>`:""}${it.food?`<span class="tag food">食料にも</span>`:""}${g.pw?`<span class="tag pw">電力</span>`:""}${it.nopw?`<span class="tag nopw">電力不可</span>`:""}${it.keep?`<span class="tag dl" title="${esc(it.keep.join("・"))}">納品分を残す</span>`:""}<span class="d">1日約${fmt(it.d)}個</span></div>`).join("")}${g.sub&&!k?`<span class="sub">${esc(g.sub)}</span>`:""}</div>`).join("")}${Array.from({length:P.idle||0},()=>`<div class="unit idle"><div><span class="d">ー</span></div></div>`).join("")}</div></div>`).join("");})()}</div>`;
     h+=`<ul class="notes"><li>加工品${X.rawsell&&X.rawsell.length?`と${X.rawsell.map(x=>`<span class="nm">${esc(x)}</span>`).join("・")}`:""}は、${DL?"加工・納品・食料箱":"加工・食料箱"}に使う分以外を売ります。</li>${X.proc.some(g=>g.items.some(it=>it.keep))?`<li>「納品分を残す」は、貯めておいた納品用の素材(${[...new Set(X.proc.flatMap(g=>g.items.flatMap(it=>it.keep||[])))].map(x=>`<span class="nm">${esc(x)}</span>`).join("・")})を使う加工品です。加工施設は倉庫の在庫を自動で使うので、貯めた素材は手持ちに入れておきましょう。</li>`:""}${X.keep&&X.keep.length?`<li>${X.keep.map(x=>`<span class="nm">${esc(x)}</span>`).join("・")}は、加工に使う分以外を売らずに貯めておきます(デイリー納品用)。</li>`:""}</ul></section>`;

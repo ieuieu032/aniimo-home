@@ -1,0 +1,155 @@
+// 11/29 ユーザー: ヒーター・クーラーを重ねる配置のとき、全部が収まる配置例を図で出す
+//   平らな土地・1マス単位。ヒーター本体2×2・クーラー本体4×4、範囲はどちらも18×18(本体が真ん中)。範囲に1マスでもかかれば効果。
+//   植える・置くものは、決められた設備(の組み合わせ)の範囲だけにかかること(暖+暖=猛暑、猛暑+猛暑・猛暑+暖かいはどの温度帯でもないので、同じ設備が2台かかるのもダメ)。
+//   ランダムに設備を並べ → 近い所から詰める、を時間いっぱい繰り返して、一番正方形に近くて小さいものを返す。
+(function (root) {
+  const RANGE = 18;
+  function mkRng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+  // devs: [{t:'H猛暑', w:2}], groups: [{s, n, need:['H猛暑','C涼しい'], key}]
+  function tryOnce(devs, groups, rnd) {
+    const k = devs.length, pos = [];
+    // 森(8×8)・畑(4×4)が範囲のまわりにすき間なく並ぶよう、設備の位置を8マスの目にそろえる(ヒーターは ax+7、クーラーは ax+6)
+    const ax = Math.floor(rnd() * 8), ay = Math.floor(rnd() * 8), align = rnd() < 0.85;
+    const snap = (v, a, w) => { if (!align || rnd() < 0.35) return v; const want = ((a + (w === 2 ? 7 : 6)) % 8 + 8) % 8; return v + ((want - v) % 8 + 8) % 8 - (rnd() < 0.5 ? 8 : 0); };
+    // 設備の位置: 1台目を原点に、次の台を今までのどれかの上下左右に
+    const need2 = []; for (const g of groups) if (g.need.length > 1) need2.push(g.need);
+    for (let i = 0; i < k; i++) {
+      if (!i) { pos.push([snap(0, ax, devs[0].w), snap(0, ay, devs[0].w)]); continue; }
+      let base = Math.floor(rnd() * i);
+      // 重ねる組み合わせの相手がいれば、そのそばに置く
+      const pair = need2.find(nd => nd.includes(devs[i].t));
+      if (pair && rnd() < 0.8) { const other = pair.find(t => t !== devs[i].t); const js = []; for (let j = 0; j < i; j++) if (devs[j].t === other) js.push(j); if (js.length) base = js[Math.floor(rnd() * js.length)]; }
+      for (let tries = 0; tries < 40; tries++) {
+        const dir = Math.floor(rnd() * 4), d = 3 + Math.floor(rnd() * 32), off = Math.floor(rnd() * 17) - 8;
+        const [bx, by] = pos[base];
+        const p0 = dir === 0 ? [bx + d, by + off] : dir === 1 ? [bx - d, by + off] : dir === 2 ? [bx + off, by + d] : [bx + off, by - d];
+        const p = [snap(p0[0], ax, devs[i].w), snap(p0[1], ay, devs[i].w)];
+        const w = devs[i].w; if (pos.every((q, j) => { const v = devs[j].w; return p[0] + w <= q[0] || q[0] + v <= p[0] || p[1] + w <= q[1] || q[1] + v <= p[1]; })) { pos.push(p); break; }
+      }
+      if (pos.length !== i + 1) return null;
+    }
+    // 位置は本体の左上
+    const D = devs.map((d, i) => { const h = (RANGE - d.w) / 2, x = pos[i][0], y = pos[i][1]; return { t: d.t, w: d.w, x, y, r: [x - h, y - h, x + d.w - 1 + h, y + d.w - 1 + h] }; });
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const d of D) { minX = Math.min(minX, d.r[0]); minY = Math.min(minY, d.r[1]); maxX = Math.max(maxX, d.r[2]); maxY = Math.max(maxY, d.r[3]); }
+    const PAD = 12, OX = minX - PAD, OY = minY - PAD, GW = maxX - minX + 1 + 2 * PAD, GH = maxY - minY + 1 + 2 * PAD;
+    const occ = new Uint8Array(GW * GH);
+    const fill = (x, y, w, h) => { for (let j = 0; j < h; j++) occ.fill(1, (y - OY + j) * GW + (x - OX), (y - OY + j) * GW + (x - OX) + w); };
+    const free = (x, y, w, h) => { for (let j = 0; j < h; j++) { const b = (y - OY + j) * GW + (x - OX); for (let i = 0; i < w; i++) if (occ[b + i]) return false; } return true; };
+    for (const d of D) fill(d.x, d.y, d.w, d.w);
+    const items = [];
+    for (const g of groups) {
+      const s = g.s, nd = g.need.slice().sort().join('|');
+      const cand = [];
+      const st = (align && s !== 10) ? s : 1;
+      const x0 = OX + ((((align && s !== 10) ? ax % s : 0) - OX) % st + st) % st, y0 = OY + ((((align && s !== 10) ? ay % s : 0) - OY) % st + st) % st;
+      const targ = D.filter(d => g.need.includes(d.t));
+      for (let y = y0; y + s <= OY + GH; y += st) for (let x = x0; x + s <= OX + GW; x += st) {
+        const tt = []; let near = 0;
+        for (const d of D) if (!(x + s - 1 < d.r[0] || d.r[2] < x || y + s - 1 < d.r[1] || d.r[3] < y)) tt.push(d.t);
+        if (tt.sort().join('|') !== nd) continue;
+        const cx = x + s / 2, cy = y + s / 2; let best = Infinity;
+        for (const d of targ) { const dd = Math.abs(cx - d.x - d.w / 2) + Math.abs(cy - d.y - d.w / 2); if (dd < best) best = dd; }
+        if (g.need.length > 1) { near = 0; for (const t of g.need) { let b = Infinity; for (const d of targ) if (d.t === t) b = Math.min(b, Math.abs(cx - d.x - d.w / 2) + Math.abs(cy - d.y - d.w / 2)); near += b; } best = near; }
+        cand.push([best + rnd() * 0.5, x, y]);
+      }
+      cand.sort((a, b) => a[0] - b[0]);
+      let got = 0;
+      for (const [, x, y] of cand) { if (got >= g.n) break; if (free(x, y, s, s)) { fill(x, y, s, s); items.push({ key: g.key, s, x, y }); got++; } }
+      if (got < g.n) return null;
+    }
+    // 広さ: 本体と植える・置くものの外枠
+    minX = Infinity; minY = Infinity; maxX = -Infinity; maxY = -Infinity;
+    const ext = (x, y, w) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x + w - 1); maxY = Math.max(maxY, y + w - 1); };
+    for (const d of D) ext(d.x, d.y, d.w); for (const it of items) ext(it.x, it.y, it.s);
+    const W = maxX - minX + 1, H = maxY - minY + 1;
+    return { devs: D, items, box: [minX, minY, W, H], score: Math.max(W, H) ** 2 + W * H * 0.2 };
+  }
+  function solve(devs, groups, opt) {
+    opt = opt || {}; const ms = opt.ms || 3000, rnd = mkRng(opt.seed || 12345), t0 = Date.now();
+    // 重ねるもの→大きいもの→小さいものの順に詰める
+    const gs = groups.slice().sort((a, b) => (b.need.length - a.need.length) || (b.s - a.s));
+    let best = null, n = 0, ok = 0;
+    while (Date.now() - t0 < ms || (!best && Date.now() - t0 < (opt.maxMs || ms * 3))) {
+      n++; const r = tryOnce(devs, gs, rnd); if (!r) continue; ok++;
+      if (!best || r.score < best.score) best = r;
+      if (opt.enough && ok >= opt.enough) break;
+    }
+    if (best) { best.tries = n; best.ok = ok; best.ms = Date.now() - t0; }
+    return best;
+  }
+  // 11/29 設備の位置を決めたあと、植える・置く場所を整数計画(HiGHS)で。座標は2マス単位
+  function genDevs(devs, groups, rnd) {
+    const k = devs.length, pos = [], need2 = []; for (const g of groups) if (g.need.length > 1) need2.push(g.need);
+    for (let i = 0; i < k; i++) {
+      if (!i) { pos.push([0, 0]); continue; }
+      let base = Math.floor(rnd() * i);
+      const pair = need2.find(nd => nd.includes(devs[i].t));
+      if (pair && rnd() < 0.8) { const other = pair.find(t => t !== devs[i].t); const js = []; for (let j = 0; j < i; j++) if (devs[j].t === other) js.push(j); if (js.length) base = js[Math.floor(rnd() * js.length)]; }
+      let ok = false;
+      for (let tries = 0; tries < 60 && !ok; tries++) {
+        const dir = Math.floor(rnd() * 4), d = 2 * (2 + Math.floor(rnd() * 16)), off = 2 * (Math.floor(rnd() * 11) - 5);
+        const [bx, by] = pos[base];
+        const p = dir === 0 ? [bx + d, by + off] : dir === 1 ? [bx - d, by + off] : dir === 2 ? [bx + off, by + d] : [bx + off, by - d];
+        const w = devs[i].w + 1; if (pos.every((q, j) => { const v = devs[j].w + 1; return p[0] + w <= q[0] || q[0] + v <= p[0] || p[1] + w <= q[1] || q[1] + v <= p[1]; })) { pos.push(p); ok = true; }
+      }
+      if (!ok) return null;
+    }
+    // ヒーター(本体2×2)は奇数のマスに置くと、範囲のまわりの森・畑が2マス単位の目にそろう(クーラーは偶数)
+    return devs.map((d, i) => { const h = (RANGE - d.w) / 2, o = d.w === 2 ? 1 : 0, x = pos[i][0] + o, y = pos[i][1] + o; return { t: d.t, w: d.w, x, y, r: [x - h, y - h, x + d.w - 1 + h, y + d.w - 1 + h] }; });
+  }
+  function buildMIP(D, groups, st) {
+    st = st || 2;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const d of D) { minX = Math.min(minX, d.r[0]); minY = Math.min(minY, d.r[1]); maxX = Math.max(maxX, d.r[2]); maxY = Math.max(maxY, d.r[3]); }
+    let cx = 0, cy = 0; for (const d of D) { cx += d.x + d.w / 2; cy += d.y + d.w / 2; } cx /= D.length; cy /= D.length;
+    const vars = [], cell = new Map();
+    const body = (x, y, s) => D.some(d => !(x + s - 1 < d.x || d.x + d.w - 1 < x || y + s - 1 < d.y || d.y + d.w - 1 < y));
+    for (let gi = 0; gi < groups.length; gi++) {
+      const g = groups[gi], s = g.s, nd = g.need.slice().sort().join('|');
+      const x0 = Math.floor((minX - s + 1) / 2) * 2, y0 = Math.floor((minY - s + 1) / 2) * 2;   // 2マス単位(st=1 なら1マス単位)
+      for (let y = y0; y <= maxY; y += st) for (let x = x0; x <= maxX; x += st) {
+        const tt = []; for (const d of D) if (!(x + s - 1 < d.r[0] || d.r[2] < x || y + s - 1 < d.r[1] || d.r[3] < y)) tt.push(d.t);
+        if (tt.sort().join('|') !== nd || body(x, y, s)) continue;
+        // 見た目: 近い設備の範囲のまわりに、すき間なく並ぶ位置(森は8マス・畑は4マスの目)を少し優先
+        let nd0 = null, dn = Infinity; for (const d of D) if (g.need.includes(d.t)) { const q = Math.abs(x + s / 2 - d.x - d.w / 2) + Math.abs(y + s / 2 - d.y - d.w / 2); if (q < dn) { dn = q; nd0 = d; } }
+        const mis = s === 10 || !nd0 ? 0 : (((x - nd0.r[0] + s - 1) % s + s) % s ? 3 : 0) + (((y - nd0.r[1] + s - 1) % s + s) % s ? 3 : 0);
+        const v = vars.length; vars.push([gi, x, y, Math.abs(x + s / 2 - cx) + Math.abs(y + s / 2 - cy) + mis]);
+        for (let j = 0; j < s; j += st) for (let i = 0; i < s; i += st) { const key = (x + i) + ',' + (y + j); let a = cell.get(key); if (!a) cell.set(key, a = []); a.push(v); }
+      }
+    }
+    const L = ['Minimize', ' obj: ' + (vars.map((v, i) => `+ ${Math.round(v[3] * 10) / 10} x${i}`).join(' ') || '0'), 'Subject To'];
+    let r = 0;
+    for (let gi = 0; gi < groups.length; gi++) { const vs = []; vars.forEach((v, i) => { if (v[0] === gi) vs.push('x' + i); }); if (!vs.length) return null; L.push(` n${gi}: ` + vs.join(' + ') + ` = ${groups[gi].n}`); }
+    for (const a of cell.values()) if (a.length > 1) L.push(` c${r++}: ` + a.map(i => 'x' + i).join(' + ') + ' <= 1');
+    L.push('Bounds'); vars.forEach((v, i) => L.push(` 0 <= x${i} <= 1`));
+    L.push('General'); for (let i = 0; i < vars.length; i += 20) L.push(' ' + vars.slice(i, i + 20).map((v, j) => 'x' + (i + j)).join(' '));
+    L.push('End');
+    return { lp: L.join('\n'), vars };
+  }
+  function solveMIP(H, devs, groups, opt) {
+    opt = opt || {}; const ms = opt.ms || 10000, rnd = mkRng(opt.seed || 12345), t0 = Date.now();
+    let best = null, n = 0, ok = 0;
+    while (Date.now() - t0 < ms || (!best && Date.now() - t0 < (opt.maxMs || ms))) {
+      n++; const D = genDevs(devs, groups, rnd); if (!D) continue;
+      const m = buildMIP(D, groups, opt.step); if (!m) continue;
+      const left = Math.max(0.5, ((best ? ms : (opt.maxMs || ms)) - (Date.now() - t0)) / 1000);
+      let res; try { res = H.solve(m.lp, { time_limit: Math.min(opt.each || 3, left), mip_rel_gap: 0.05 }); } catch (e) { continue; }
+      if (opt.log) opt.log(res && res.Status, m.vars.length);
+      if (!res || !res.Columns || !(res.Status === 'Optimal' || (res.Status === 'Time limit reached' && res.ObjectiveValue < 1e20))) continue;
+      const items = []; m.vars.forEach((v, i) => { const c = res.Columns['x' + i]; if (c && c.Primal > 0.5) items.push({ key: groups[v[0]].key, s: groups[v[0]].s, x: v[1], y: v[2] }); });
+      if (groups.some(g => items.filter(it => it.key === g.key).length !== g.n)) continue;
+      ok++;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const ext = (x, y, w) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x + w - 1); maxY = Math.max(maxY, y + w - 1); };
+      for (const d of D) ext(d.x, d.y, d.w); for (const it of items) ext(it.x, it.y, it.s);
+      const W = maxX - minX + 1, Hh = maxY - minY + 1, score = Math.max(W, Hh) ** 2 + W * Hh * 0.2;
+      if (!best || score < best.score) best = { devs: D, items, box: [minX, minY, W, Hh], score };
+      if (opt.enough && ok >= opt.enough) break;
+    }
+    if (best) { best.tries = n; best.ok = ok; best.ms = Date.now() - t0; }
+    return best;
+  }
+  const api = { solve, solveMIP, RANGE };
+  if (typeof module !== 'undefined') module.exports = api; else root.ENVLAY = api;
+})(typeof self !== 'undefined' ? self : this);
