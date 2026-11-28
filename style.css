@@ -265,7 +265,8 @@ section.area,section.area>h3,h4.tsub,#team,#tm-premise,fieldset.cxset,details.cx
 @media (max-width:1359px){.side.right .tochd button{display:inline-block}}
 .histmore{font:inherit;font-size:.82rem;font-weight:700;color:var(--accent);background:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer;margin-top:8px}
 .warnbox{border:1px solid #E7B98A;background:#FFF4E8;border-radius:12px;padding:10px 14px;color:#5A2E0C}
-.warnbox .warnhd{margin:0 0 4px;font-weight:700;font-size:.85rem;color:#9A4A0F}
+.warnbox .warnhd{margin:0;font-weight:700;font-size:.85rem;color:#9A4A0F;cursor:pointer;list-style:none}.warnbox .warnhd::-webkit-details-marker{display:none}.warnbox .warnhd::before{content:"⚠ "}.warnbox[open] .warnhd{margin-bottom:4px}.warnbox .warnn{font-weight:400}
+.warnbox:not([open]){padding:6px 14px}
 .warnbox ul{margin:0;padding:0 0 0 1.1em;font-size:.88rem;line-height:1.65}
 .warnbox .warnmore{font:inherit;font-size:.8rem;font-weight:700;color:#9A4A0F;background:#fff;border:1px solid #E7B98A;border-radius:999px;padding:2px 12px;cursor:pointer;margin-left:4px;white-space:nowrap}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .warnbox{background:#3A2614;border-color:#7A4A22;color:#F3D9BF}:root:not([data-theme="light"]) .warnbox .warnhd,:root:not([data-theme="light"]) .warnbox .warnmore{color:#F6B97A}:root:not([data-theme="light"]) .warnbox .warnmore{background:transparent;border-color:#7A4A22}}

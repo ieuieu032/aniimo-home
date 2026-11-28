@@ -363,7 +363,10 @@ function ibOpen(b){ibClose(); const c=b.nextElementSibling; if(!c||!c.classList.
   const p=document.createElement("div"); p.id="ibpop"; p.className="ibpop"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","説明"); p.tabIndex=-1;
   p.innerHTML=`<div class="ibin">${c.innerHTML}</div><span class="ibarr" aria-hidden="true"></span>`; document.body.appendChild(p);
   b.setAttribute("aria-expanded","true"); IBO=b; ibPos(); setTimeout(ibPos,30); setTimeout(ibPos,200);}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button.ib"); if(b){e.preventDefault(); e.stopPropagation(); if(IBO===b) ibClose(); else ibOpen(b); return;}
+let IBLBL=0;
+document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest("label")&&!e.target.closest("button.ib")) IBLBL=Date.now(); },true);   // ラベルの文字を押した → この直後に来る ⓘ の click は無視
+document.addEventListener("pointerdown",e=>{ if(IBO&&!(e.target.closest&&(e.target.closest("#ibpop")||e.target.closest("button.ib")))) ibClose(); },true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button.ib"); if(b&&b.closest("label")&&Date.now()-IBLBL<300){ e.preventDefault(); return; } if(b){e.preventDefault(); e.stopPropagation(); if(IBO===b) ibClose(); else ibOpen(b); return;}
   if(IBO&&!(e.target.closest&&e.target.closest("#ibpop"))) ibClose();},true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&IBO){const b=IBO; ibClose(); b.focus();}});
 addEventListener("resize",ibPos);
