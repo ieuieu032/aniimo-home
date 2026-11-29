@@ -79,7 +79,7 @@
     return best;
   }
   // 11/29 設備の位置を決めたあと、植える・置く場所を整数計画(HiGHS)で。座標は2マス単位
-  function genDevs(devs, groups, rnd) {
+  function genDevs(devs, groups, rnd, align) {
     const k = devs.length, pos = [], need2 = []; for (const g of groups) if (g.need.length > 1) need2.push(g.need);
     for (let i = 0; i < k; i++) {
       if (!i) { pos.push([0, 0]); continue; }
@@ -88,7 +88,7 @@
       if (pair && rnd() < 0.8) { const other = pair.find(t => t !== devs[i].t); const js = []; for (let j = 0; j < i; j++) if (devs[j].t === other) js.push(j); if (js.length) base = js[Math.floor(rnd() * js.length)]; }
       let ok = false;
       for (let tries = 0; tries < 60 && !ok; tries++) {
-        const dir = Math.floor(rnd() * 4), d = 2 * (2 + Math.floor(rnd() * 16)), off = 2 * (Math.floor(rnd() * 11) - 5);
+        const dir = Math.floor(rnd() * 4), q = align ? (rnd() < 0.7 ? 8 : 4) : 2, d = q * Math.ceil((4 + Math.floor(rnd() * 30)) / q), off = q * Math.round((Math.floor(rnd() * 21) - 10) / q);
         const [bx, by] = pos[base];
         const p = dir === 0 ? [bx + d, by + off] : dir === 1 ? [bx - d, by + off] : dir === 2 ? [bx + off, by + d] : [bx + off, by - d];
         const w = devs[i].w + 1; if (pos.every((q, j) => { const v = devs[j].w + 1; return p[0] + w <= q[0] || q[0] + v <= p[0] || p[1] + w <= q[1] || q[1] + v <= p[1]; })) { pos.push(p); ok = true; }
@@ -96,9 +96,10 @@
       if (!ok) return null;
     }
     // ヒーター(本体2×2)は奇数のマスに置くと、範囲のまわりの森・畑が2マス単位の目にそろう(クーラーは偶数)
-    return devs.map((d, i) => { const h = (RANGE - d.w) / 2, o = d.w === 2 ? 1 : 0, x = pos[i][0] + o, y = pos[i][1] + o; return { t: d.t, w: d.w, x, y, r: [x - h, y - h, x + d.w - 1 + h, y + d.w - 1 + h] }; });
+    // 11/29 ユーザー: 整然と並ぶように → align のときは、森を8マス・畑を4マスの目に置き、設備もその目に合う位置(ヒーター8k+7、クーラー8k+6)に
+    return devs.map((d, i) => { const h = (RANGE - d.w) / 2, o = align ? (d.w === 2 ? 7 : 6) : (d.w === 2 ? 1 : 0), x = pos[i][0] + o, y = pos[i][1] + o; return { t: d.t, w: d.w, x, y, r: [x - h, y - h, x + d.w - 1 + h, y + d.w - 1 + h] }; });
   }
-  function buildMIP(D, groups, st) {
+  function buildMIP(D, groups, st, align) {
     st = st || 2;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const d of D) { minX = Math.min(minX, d.r[0]); minY = Math.min(minY, d.r[1]); maxX = Math.max(maxX, d.r[2]); maxY = Math.max(maxY, d.r[3]); }
@@ -110,6 +111,7 @@
       const x0 = Math.floor((minX - s + 1) / 2) * 2, y0 = Math.floor((minY - s + 1) / 2) * 2;   // 2マス単位(st=1 なら1マス単位)
       for (let y = y0; y <= maxY; y += st) for (let x = x0; x <= maxX; x += st) {
         const tt = []; for (const d of D) if (!(x + s - 1 < d.r[0] || d.r[2] < x || y + s - 1 < d.r[1] || d.r[3] < y)) tt.push(d.t);
+        if (align && s !== 10 && ((x % s + s) % s || (y % s + s) % s)) continue;
         if (tt.sort().join('|') !== nd || body(x, y, s)) continue;
         // 見た目: 近い設備の範囲のまわりに、すき間なく並ぶ位置(森は8マス・畑は4マスの目)を少し優先
         let nd0 = null, dn = Infinity; for (const d of D) if (g.need.includes(d.t)) { const q = Math.abs(x + s / 2 - d.x - d.w / 2) + Math.abs(y + s / 2 - d.y - d.w / 2); if (q < dn) { dn = q; nd0 = d; } }
@@ -131,8 +133,10 @@
     opt = opt || {}; const ms = opt.ms || 10000, rnd = mkRng(opt.seed || 12345), t0 = Date.now();
     let best = null, n = 0, ok = 0;
     while (Date.now() - t0 < ms || (!best && Date.now() - t0 < (opt.maxMs || ms))) {
-      n++; const D = genDevs(devs, groups, rnd); if (!D) continue;
-      const m = buildMIP(D, groups, opt.step); if (!m) continue;
+      // 時間の前半7割は、目にそろえた並べ方だけを探す(見つからなければ、そろえない並べ方も)
+      const al = opt.align !== false && (Date.now() - t0 < ms * 0.7 || (best && best.al));
+      n++; const D = genDevs(devs, groups, rnd, al); if (!D) continue;
+      const m = buildMIP(D, groups, opt.step, al); if (!m) continue;
       const left = Math.max(0.5, ((best ? ms : (opt.maxMs || ms)) - (Date.now() - t0)) / 1000);
       let res; try { res = H.solve(m.lp, { time_limit: Math.min(opt.each || 3, left), mip_rel_gap: 0.05 }); } catch (e) { continue; }
       if (opt.log) opt.log(res && res.Status, m.vars.length);
@@ -143,8 +147,8 @@
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       const ext = (x, y, w) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x + w - 1); maxY = Math.max(maxY, y + w - 1); };
       for (const d of D) ext(d.x, d.y, d.w); for (const it of items) ext(it.x, it.y, it.s);
-      const W = maxX - minX + 1, Hh = maxY - minY + 1, score = Math.max(W, Hh) ** 2 + W * Hh * 0.2;
-      if (!best || score < best.score) best = { devs: D, items, box: [minX, minY, W, Hh], score };
+      const W = maxX - minX + 1, Hh = maxY - minY + 1, score = Math.max(W, Hh) ** 2 + W * Hh * 0.2 + (al ? 0 : 1e6);   // そろえた並べ方を優先
+      if (!best || score < best.score) best = { devs: D, items, box: [minX, minY, W, Hh], score, al };
       if (opt.enough && ok >= opt.enough) break;
     }
     if (best) { best.tries = n; best.ok = ok; best.ms = Date.now() - t0; }

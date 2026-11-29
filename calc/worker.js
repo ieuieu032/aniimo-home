@@ -1,12 +1,12 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=ea852149d2', 'calc.js?v=ea852149d2', 'gen.js?v=ea852149d2', 'post.js?v=ea852149d2', 'envlay.js?v=ea852149d2');
+importScripts('highs.js?v=b007bd3aeb', 'calc.js?v=b007bd3aeb', 'gen.js?v=b007bd3aeb', 'post.js?v=b007bd3aeb', 'envlay.js?v=b007bd3aeb');
 let H = null, S = null, GEN = null, POST = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=ea852149d2')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=b007bd3aeb')).arrayBuffer();
     H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=ea852149d2')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=b007bd3aeb')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=ea852149d2`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=b007bd3aeb`)).json(); return TPL[lv]; }
 function toPage(T, r, lv, cond) {
   const xs = []; T.vars.forEach((v, k) => { if (Math.abs(r.x[k]) > 1e-6) xs.push([v[0], r.x[k]]); });
   const sw = cond.sw ? Object.fromEntries(xs.filter(([k]) => k.startsWith('z:')).map(([k, v]) => [k.slice(2), v])) : null;
@@ -45,7 +45,7 @@ function why(T, cond) {
 }
 onmessage = async (e) => {
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=ea852149d2')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=b007bd3aeb')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
       const r = ENVLAY.solveMIP(H, e.data.devs, e.data.groups, e.data.opt || {}); postMessage({ type: 'envlay', id: e.data.id, r }); }
     catch (err) { postMessage({ type: 'envlay', id: e.data.id, r: null, err: String(err && err.message || err) }); }
     return; }
