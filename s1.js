@@ -239,7 +239,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=67f3330761"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=2567c0899d"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
@@ -272,12 +272,12 @@ function sellInfo(X){
 function sellTag(it){ const e=SELLI&&SELLI[it.r]; if(!e) return ""; return e.part?`<span class="tag sell">余りを売る</span>`:`<span class="tag sell">売る</span>`; }
 function sellBlock(X){
   const S=SELLI; if(!S) return ""; const all=Object.values(S); if(!all.length) return "";
-  const row=e=>`<div class="srow"><span class="nm">${esc(e.nm)}</span>${e.part?`<span class="tag sell">余り</span>`:""}${e.d!==null?`<span class="d">1日約${fmt(e.d)}個</span>`:""}${e.to.length?`<small><span>${e.at?`Lv.${e.at}からの使い道:`:"使い道:"}</span>${e.to.map(t=>`<span class="nm">${esc(t)}</span>`).join("・")}</small>`:""}</div>`;
+  const row=e=>`<div class="row srow"><div class="sl"><span class="nm">${esc(e.nm)}</span>${e.part?`<span class="tag sell">余り</span>`:""}${e.to.length?`<small><span>${e.at?`Lv.${e.at}からの使い道:`:"使い道:"}</span>${e.to.map(t=>`<span class="nm">${esc(t)}</span>`).join("・")}</small>`:""}</div>${e.d!==null?`<span class="d">1日約${fmt(e.d)}個</span>`:"<span></span>"}</div>`;
   const A=all.filter(e=>e.cat==="a"), B=all.filter(e=>e.cat==="b"), C=all.filter(e=>e.cat==="c");
   let h=`<section class="area sellbox" id="sell"><h3>売るもの</h3><p class="foot">この配置では、下の物はすべて売る前提です(コインはレベルアップに使います)。お金に余裕があれば、2つ目・3つ目は取っておいてもかまいません。</p>`;
-  if(A.length) h+=`<h4>その先の加工がない物</h4><div class="srows">${A.map(row).join("")}</div>`;
-  if(B.length) h+=`<h4>加工先はあるけど、この配置では売る物</h4><p class="foot">あとでレシピを切り替えて使うつもりなら、取っておいてもかまいません。</p><div class="srows">${B.map(row).join("")}</div>`;
-  if(C.length) h+=`<h4>レベルが上がると加工先ができる物</h4><p class="foot">今は加工先がありませんが、キャンパーLvが上がると使えるようになります。</p><div class="srows">${C.map(row).join("")}</div>`;
+  if(A.length) h+=`<h4>その先の加工がない物</h4><div class="rows srows">${A.map(row).join("")}</div>`;
+  if(B.length) h+=`<h4>加工先はあるけど、この配置では売る物</h4><p class="foot">あとでレシピを切り替えて使うつもりなら、取っておいてもかまいません。</p><div class="rows srows">${B.map(row).join("")}</div>`;
+  if(C.length) h+=`<h4>レベルが上がると加工先ができる物</h4><p class="foot">今は加工先がありませんが、キャンパーLvが上がると使えるようになります。</p><div class="rows srows">${C.map(row).join("")}</div>`;
   return h+`</section>`;
 }
 
@@ -349,7 +349,7 @@ function cxRun(){
   const ms=c.must.filter(Boolean); if(ms.length) cond.must=ms.map(it=>{const sum={}; for(const [k,d,mul,o] of cxTree(it,c.own[it]||{})) if(o) sum[k]=(sum[k]||0)+mul; return {item:it, perDay:40, owned:Object.entries(sum)};});
   if(cond.must) cond.resOff=[...new Set(cond.must.flatMap(x=>x.owned.map(o=>o[0])))];   // 11/24 ユーザー: 持っている材料は取り合いの余りを残さなくてよい
   for(const n of m.sp) if(!c.sp[n]){const k=CXSP[n]; if(k==="作") cond.noRecipe.push(n); else cond.noVarPrefix.push(k);}
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=67f3330761"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=2567c0899d"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=true; render(); return;}
       if(d.type==="step"){if(CX.envchk){CX.envchk=false; render();} CX.n=d.n; if(d.p!==undefined) CX.p=Math.max(CX.p||0,d.p); cxTick(); return;}

@@ -129,6 +129,31 @@
     L.push('End');
     return { lp: L.join('\n'), vars };
   }
+  // 11/29 ユーザー: 同じ物は隣り合わせに。同じ大きさ・同じ設備の範囲の物どうしは場所を入れ替えても同じなので、
+  //   設備のまわりを角度の順に並べて、物ごとにひとかたまりで割り当て直す
+  function tidy(D, groups, items) {
+    const cls = {};
+    for (const it of items) { const g = groups.find(x => x.key === it.key); const k = it.s + '|' + g.need.slice().sort().join('|'); (cls[k] = cls[k] || []).push(it); }
+    for (const [k, its] of Object.entries(cls)) {
+      const keys = [...new Set(its.map(i => i.key))]; if (keys.length < 2) continue;
+      const need = k.split('|').slice(1), ds = D.filter(d => need.includes(d.t));
+      // 一番近い設備ごとに分けてから、その設備のまわりの角度の順に
+      const near = it => { let b = 0, bd = Infinity; ds.forEach((d, i) => { const q = Math.hypot(it.x + it.s / 2 - d.x - d.w / 2, it.y + it.s / 2 - d.y - d.w / 2); if (q < bd) { bd = q; b = i; } }); return b; };
+      const byDev = {}; for (const it of its) (byDev[near(it)] = byDev[near(it)] || []).push(it);
+      const order = [];
+      for (const [di, arr] of Object.entries(byDev)) {
+        const d = ds[di], cx = d.x + d.w / 2, cy = d.y + d.w / 2;
+        arr.forEach(it => it._a = Math.atan2(it.y + it.s / 2 - cy, it.x + it.s / 2 - cx));
+        arr.sort((a, b) => a._a - b._a);
+        let gi = 0, gap = -1; for (let i = 0; i < arr.length; i++) { const nx = arr[(i + 1) % arr.length]._a + (i + 1 === arr.length ? 2 * Math.PI : 0); if (nx - arr[i]._a > gap) { gap = nx - arr[i]._a; gi = (i + 1) % arr.length; } }
+        order.push(...arr.slice(gi), ...arr.slice(0, gi));
+      }
+      const cnt = keys.map(kk => [kk, its.filter(i => i.key === kk).length]).sort((a, b) => b[1] - a[1]);
+      let p = 0; for (const [kk, n] of cnt) for (let j = 0; j < n; j++) order[p++].key = kk;
+      for (const it of its) delete it._a;
+    }
+    return items;
+  }
   function solveMIP(H, devs, groups, opt) {
     opt = opt || {}; const ms = opt.ms || 10000, rnd = mkRng(opt.seed || 12345), t0 = Date.now();
     let best = null, n = 0, ok = 0;
@@ -148,7 +173,7 @@
       const ext = (x, y, w) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x + w - 1); maxY = Math.max(maxY, y + w - 1); };
       for (const d of D) ext(d.x, d.y, d.w); for (const it of items) ext(it.x, it.y, it.s);
       const W = maxX - minX + 1, Hh = maxY - minY + 1, score = Math.max(W, Hh) ** 2 + W * Hh * 0.2 + (al ? 0 : 1e6);   // そろえた並べ方を優先
-      if (!best || score < best.score) best = { devs: D, items, box: [minX, minY, W, Hh], score, al };
+      if (!best || score < best.score) best = { devs: D, items: tidy(D, groups, items), box: [minX, minY, W, Hh], score, al };
       if (opt.enough && ok >= opt.enough) break;
     }
     if (best) { best.tries = n; best.ok = ok; best.ms = Date.now() - t0; }
