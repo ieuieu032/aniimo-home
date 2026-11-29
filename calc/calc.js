@@ -185,6 +185,18 @@ function apply(T, cond, allow) {
   }
   // 11/27 必ず含める品物の材料を森・鉱山で作ると木材・鉱砂が最大にならないとき、下限をそこまで下げる(lbFix が決める)
   if (cond.lbOver) { const tg = T.tags || {}; for (const [k, v] of Object.entries(cond.lbOver)) if (tg[k] !== undefined) R[tg[k]][1] = v; }
+  // 11/29 ユーザー: ヒーター・クーラーの範囲の重なりで実際には並べられない組み合わせを除く(envlay.js の check で入らなかったもの)。
+  //   cond.envCuts = [{ ys: [['涼:4', 個数], …], devs: [['C涼', 台数], …] }] → 「どれかの置くものを減らすか、設備を増やす」
+  for (const cu of (cond.envCuts || [])) {
+    const M = 500, any = [];
+    for (const [key, cur] of cu.ys) { const [md, s] = key.split(':');
+      const vs = []; V.forEach((v, i) => { const nm = v[0]; if (nm.split(':').pop() !== md) return;
+        const sz = nm.includes('砂城') || nm.includes('ハンモック') ? '10' : (nm.startsWith('畑:') || nm.startsWith('虹:畑:')) ? '4' : (nm.startsWith('森:') || nm.startsWith('虹:森:')) ? '8' : ''; if (sz === s) vs.push([i, 1]); });
+      if (!vs.length) continue; V.push(['重減:' + key, 0, 1, 1, 0]); const bi = V.length - 1; any.push([bi, 1]);
+      R.push([vs.concat([[bi, M]]), -Infinity, cur - 1 + M]); }
+    for (const [nm, cur] of cu.devs) { const di = T.ix[nm]; if (di === undefined) continue; V.push(['重増:' + nm, 0, 1, 1, 0]); const ei = V.length - 1; any.push([ei, 1]); R.push([[[di, 1], [ei, -M]], cur + 1 - M, Infinity]); }
+    if (any.length) R.push([any, 1, Infinity]);
+  }
   const rows = R.filter((r, i) => !drop.has(i));
   for (const r of rbRows) rows.push(r);
   for (const r of flRows) rows.push(r);

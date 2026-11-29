@@ -154,6 +154,66 @@
     if (best) { best.tries = n; best.ok = ok; best.ms = Date.now() - t0; }
     return best;
   }
-  const api = { solve, solveMIP, RANGE };
+  // 11/29 ユーザー: 範囲の重なりのルールを配置の計算に入れる。計算の答え(変数の値)から、置くもの・設備を取り出す
+  const MDNEED = { '暖': ['H暖かい'], '猛': ['H猛暑'], '涼': ['C涼しい'], '凍': ['C凍結'], '暖凍': ['H暖かい', 'C凍結'], '猛涼': ['H猛暑', 'C涼しい'] };
+  const DEVV = { 'H暖': ['H暖かい', 2], 'H猛': ['H猛暑', 2], 'C涼': ['C涼しい', 4], 'C凍': ['C凍結', 4] };
+  function specFromX(names, x) {
+    const devs = [], gm = {}, dv = [];
+    names.forEach((nm, i) => { const v = Math.round(x[i] || 0); if (v <= 0) return;
+      if (DEVV[nm]) { for (let k = 0; k < v; k++) devs.push({ t: DEVV[nm][0], w: DEVV[nm][1] }); dv.push([nm, v]); return; }
+      const md = nm.split(':').pop(); if (!MDNEED[md]) return;
+      const s = nm.includes('砂城') || nm.includes('ハンモック') ? 10 : nm.startsWith('畑:') || nm.startsWith('虹:畑:') ? 4 : nm.startsWith('森:') || nm.startsWith('虹:森:') ? 8 : 0; if (!s) return;
+      const key = s + ':' + md; (gm[key] = gm[key] || { s, md, n: 0, vars: [] }); gm[key].n += v; gm[key].vars.push(nm); });
+    const gs = Object.values(gm); if (!gs.some(g => g.md.length > 1) || !devs.length) return null;   // 重ねる配置のときだけ
+    const groups = gs.map((g, i) => ({ s: g.s, n: g.n, need: MDNEED[g.md], key: i }));
+    // これと同じかもっと多く置く(設備は同じか少ない)組み合わせを除く式
+    const cut = { ys: gs.map(g => [g.md + ':' + g.s, g.n]), devs: dv };
+    return { devs, groups, cut };
+  }
+  function devAt(d, x, y) { const h = (RANGE - d.w) / 2, o = d.w === 2 ? 1 : 0; x += o; y += o; return { t: d.t, w: d.w, x, y, r: [x - h, y - h, x + d.w - 1 + h, y + d.w - 1 + h] }; }
+  function solveFixed(H, D, groups, tl) {
+    const m = buildMIP(D, groups, 2, false); if (!m) return null;
+    let res; try { res = H.solve(m.lp, { time_limit: tl, mip_rel_gap: 0.5 }); } catch (e) { return null; }
+    if (!res || !res.Columns || !(res.Status === 'Optimal' || (res.Status === 'Time limit reached' && res.ObjectiveValue < 1e20))) return null;
+    const items = []; m.vars.forEach((v, i) => { const c = res.Columns['x' + i]; if (c && c.Primal > 0.5) items.push({ key: groups[v[0]].key, s: groups[v[0]].s, x: v[1], y: v[2] }); });
+    return groups.every(g => items.filter(it => it.key === g.key).length === g.n) ? items : null;
+  }
+  // 入るかどうか: まず普通に探す → 見つからなければ、重なる2台(ヒーター1台・クーラー1台)の位置関係を全部試す。ほかの設備は離して置く
+  function check(H, devs, groups, opt) {
+    opt = opt || {};
+    const r0 = solveMIP(H, devs, groups, { ms: opt.ms || 4000, maxMs: opt.ms || 4000, enough: 1, align: false, seed: 4242 });
+    if (r0) return { ok: true, how: 'search' };
+    const combos = [...new Set(groups.filter(g => g.need.length > 1).map(g => g.need.slice().sort().join('|')))];
+    if (combos.length !== 1) return { ok: false, how: 'search' };   // (今の配置では起きない)
+    const [ta, tb] = combos[0].split('|'), mds = new Set([ta, tb]);
+    // 重なる2つのモードの設備と、それだけを使う置くものを1つの問題に。ほかは別々に(離して置けるので)
+    const gIn = groups.filter(g => g.need.every(t => mds.has(t))), gOut = groups.filter(g => !g.need.every(t => mds.has(t)));
+    const dIn = devs.filter(d => mds.has(d.t)), dOut = devs.filter(d => !mds.has(d.t));
+    if (gOut.length) { const r1 = solveMIP(H, dOut, gOut, { ms: 3000, maxMs: 8000, enough: 1, align: false, seed: 77 }); if (!r1) return { ok: false, how: 'other' }; }
+    const ia = dIn.findIndex(d => d.t === ta), ib = dIn.findIndex(d => d.t === tb), rest = dIn.filter((d, i) => i !== ia && i !== ib);
+    const t0 = Date.now();
+    for (let dx = 0; dx <= 34; dx += 2) for (let dy = 0; dy <= dx; dy += 2) {
+      if (opt.maxMs && Date.now() - t0 > opt.maxMs) return { ok: false, how: 'timeout' };
+      const A = devAt(dIn[ia], 0, 0), B = devAt(dIn[ib], dx, dy);
+      if (!(A.x + A.w <= B.x || B.x + B.w <= A.x || A.y + A.w <= B.y || B.y + B.w <= A.y)) continue;
+      const D = [A, B].concat(rest.map((d, k) => devAt(d, 80 * (k + 1), 0)));
+      const items = solveFixed(H, D, gIn, opt.each || 3);
+      if (items) return { ok: true, how: 'pair', at: [dx, dy] };
+    }
+    return { ok: false, how: 'pair' };
+  }
+  // 11/29 入らなかった組み合わせを、入らないままで減らせるだけ減らす(除く範囲を広げて、解き直しの回数を減らす)
+  function shrink(H, sp, opt) {
+    const n = sp.groups.map(g => g.n), t0 = Date.now(), lim = (opt && opt.maxMs) || 90000;
+    const bad = arr => { const gs = sp.groups.map((g, i) => Object.assign({}, g, { n: arr[i] })).filter(g => g.n > 0);
+      if (!gs.some(g => g.need.length > 1)) return false; return !check(H, sp.devs, gs, { ms: 800, each: 2 }).ok; };
+    for (let i = 0; i < n.length; i++) {
+      let lo = 0, hi = n[i];   // hi は入らない、lo-1 まで調べる
+      while (lo < hi && Date.now() - t0 < lim) { const mid = Math.floor((lo + hi) / 2); const a = n.slice(); a[i] = mid; if (bad(a)) hi = mid; else lo = mid + 1; }
+      n[i] = hi;
+    }
+    return { ys: sp.cut.ys.map((y, i) => [y[0], n[i]]).filter(y => y[1] > 0), devs: sp.cut.devs };
+  }
+  const api = { solve, solveMIP, check, shrink, specFromX, RANGE };
   if (typeof module !== 'undefined') module.exports = api; else root.ENVLAY = api;
 })(typeof self !== 'undefined' ? self : this);

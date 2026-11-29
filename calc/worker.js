@@ -1,12 +1,12 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=b007bd3aeb', 'calc.js?v=b007bd3aeb', 'gen.js?v=b007bd3aeb', 'post.js?v=b007bd3aeb', 'envlay.js?v=b007bd3aeb');
+importScripts('highs.js?v=67f3330761', 'calc.js?v=67f3330761', 'gen.js?v=67f3330761', 'post.js?v=67f3330761', 'envlay.js?v=67f3330761');
 let H = null, S = null, GEN = null, POST = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=b007bd3aeb')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=67f3330761')).arrayBuffer();
     H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=b007bd3aeb')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=67f3330761')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=b007bd3aeb`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=67f3330761`)).json(); return TPL[lv]; }
 function toPage(T, r, lv, cond) {
   const xs = []; T.vars.forEach((v, k) => { if (Math.abs(r.x[k]) > 1e-6) xs.push([v[0], r.x[k]]); });
   const sw = cond.sw ? Object.fromEntries(xs.filter(([k]) => k.startsWith('z:')).map(([k, v]) => [k.slice(2), v])) : null;
@@ -45,7 +45,7 @@ function why(T, cond) {
 }
 onmessage = async (e) => {
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=b007bd3aeb')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=67f3330761')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
       const r = ENVLAY.solveMIP(H, e.data.devs, e.data.groups, e.data.opt || {}); postMessage({ type: 'envlay', id: e.data.id, r }); }
     catch (err) { postMessage({ type: 'envlay', id: e.data.id, r: null, err: String(err && err.message || err) }); }
     return; }
@@ -65,6 +65,20 @@ onmessage = async (e) => {
       let occMin; if (cond.occMax !== undefined && cond.occMax !== null) { const c0 = Object.assign({}, cond); delete c0.occMax; const r0 = AniimoCalc.calc(T, c0, H, { quick: true });
         if (r0) { let lo = cond.occMax + 1, hi = Math.round(r0.occ); while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (AniimoCalc.calc(T, Object.assign({}, cond, { occMax: mid }), H, { quick: true })) hi = mid; else lo = mid + 1; } occMin = hi; } }
       postMessage({ id, type: 'none', why: occMin ? [] : why(T, cond), occMin }); return; }
+    // 11/29 ユーザー: ヒーターとクーラーを重ねる配置は、範囲の重なりのルール(ほかの設備の範囲にかけない)で実際に並べられるか確かめる。
+    //   並べられなければ、その組み合わせ(とそれより多く置くもの)を除いて解き直す
+    let envBad = false;
+    for (let it = 0; it < 12 && cond.envChk !== false; it++) {
+      const sp = ENVLAY.specFromX(full.names || T.vars.map(v => v[0]), full.x); if (!sp) { envBad = false; break; }
+      postMessage({ id, type: 'envchk', it });
+      const ck = ENVLAY.check(H, sp.devs, sp.groups, { maxMs: 120000 }); if (ck.ok) { envBad = false; break; }
+      envBad = true;
+      cond.envCuts = (cond.envCuts || []).concat([ENVLAY.shrink(H, sp)]);
+      const f2 = AniimoCalc.calc(T, cond, H, { onStep: (n, r, p) => postMessage({ id, type: 'step', n, p }) });
+      if (!f2) { postMessage({ id, type: 'none', why: [], env: true }); return; }
+      full = f2;
+    }
+    if (envBad) { postMessage({ id, type: 'none', why: [], env: true }); return; }
     let o = toPage(T, full, lv, cond);
     // 11/27 1台のレシピ数の上限: 「使うレシピの数 ≦ 台数×上限」だけでは、1台まるごと使うレシピがあると1台に収まらないことがある → その施設の上限を1つずつ下げて解き直す
     for (let it = 0; cond.sw && cond.swMax && it < 4; it++) {
