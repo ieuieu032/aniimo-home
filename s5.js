@@ -261,12 +261,26 @@ function LVE(){const L=LV1(),R=RBN(); return R?Object.assign({},L,{opts:L[R].opt
 function opts(){const L=LVE(); const A=!!(state.alt&&L.alt), G=!state.dl&&!!(state.alt2&&L.alt2); if(state.dl&&L.daily){const d=DSEL(L); return [(A&&d.altopt)?d.altopt:d.opt];} return G?((A&&L.alt2.altopts)?L.alt2.altopts:L.alt2.opts):(A?L.alt.opts:L.opts);}
 const ONAME=i=>"";   // 11/3 配置はコインMAXだけなので名前を出さない
 let lastResult=null, solving=false, prevResult=null;   // 10/14 計算し直しの間は前の結果を薄く表示(表が消えて画面が動かないように)
+// 固定枠の虹色: 表の rb の行 → 施設のグループ → 「自分の条件で計算」の虹色(アニモ単位)に割り当てて、残りの数
+let CXRBREM=null;
+function rbRemain(lv,o){
+  try{ const m=CXMETA[lv], c=(CX.cond||{})[lv]; if(!m||!m.rb||!c||!c.rb||!o||!o.areas) return null;
+    const ents=m.rb.map(a=>({names:a[4]||[], groups:a[1], own:+c.rb[a[0]]||0, used:0})).filter(e=>e.own>0); if(!ents.length) return null;
+    const gOf=r=>{const f=r.fac||"", p=r.p||""; if(f==="鉱山") return "mine"; if(f==="井戸") return "well"; if(f==="潮の砂城") return /真珠/.test(p)?"salt_pearl":"salt";
+      if(f==="星降るハンモック") return /傘/.test(p)?"hammock_cap":"hammock"; if(f==="わたぐも草ベッド") return /花びら/.test(p)?"wata_petal":"wata"; if(f==="花舞風車") return "windmill"; return "";};
+    const need={}; for(const [nm,rows] of o.areas) for(const r of rows){ const isRb=(r.tag&&r.tag[0]==="rb")||(r.tag2&&r.tag2[0]==="rb"); if(!isRb||r.fac==="パチパチ発電ポール") continue; const g=gOf(r); if(g) need[g]=(need[g]||0)+(+r.n||0); }
+    const order=ents.slice().sort((a,b)=>a.groups.length-b.groups.length);
+    for(const [g,n0] of Object.entries(need).sort((x,y)=>ents.filter(e=>e.groups.includes(x[0])).length-ents.filter(e=>e.groups.includes(y[0])).length)){ /* 入れられる虹色が少ない施設から */ let n=n0; for(const e of order){ if(!n) break; if(!e.groups.includes(g)) continue; const t=Math.min(n,e.own-e.used); e.used+=t; n-=t; } }
+    return ents.map(e=>({names:e.names, rem:Math.max(0,e.own-e.used), used:e.used}));
+  }catch(e){ return null; }
+}
 function groupCaps(groups){
   const caps={};
   for(const g of groups){
     let c=state.excl.g[g.key]; if(c===undefined) c=6;
     if(g.species.every(s=>state.excl.sp[s])) c=0;
     if(g.special&&state.rbm==='own') c=Math.min(c,g.species.reduce((t,s)=>t+(state.excl.sp[s]?0:(+state.rbown[s]||0)),0));
+    if(g.special&&CXRBREM){ const es=CXRBREM.filter(e=>e.names.some(n=>g.species.includes(n))); if(es.length&&g.species.every(sp=>es.some(e=>e.names.includes(sp)))) c=Math.min(c,es.reduce((t,e)=>t+e.rem,0)); }
     caps[g.key]=c;
   }
   return caps;
@@ -397,8 +411,9 @@ let CUSTOM=null;   // 11/23 「自分の条件で計算」の配置(早見表の
 function onPage(){ const el=document.getElementById("tm-view"); if(!el) return;
   const P=__PS(); let cres=null; try{ if(P.cx&&typeof CX!=="undefined"&&CX.res&&CX.res.key===cxKey()) cres=CX.res; }catch(e){}
   if(P.cx&&!cres){ el.innerHTML=`<p class="status">「計算する」を押すと、その配置の編成も出ます。</p>`; TMKEY=""; return; }
+  CXRBREM=cres?rbRemain(P.lv,cres.o):null;
   CUSTOM=cres?TCV.conv(P.lv,cres.o):(!P.cx&&typeof MSOC!=="undefined"&&MSOC?TCV.conv(P.lv,MSOC.opts[0]):null);   // 11/26 おすすめの「時々切り替える」も同じ
-  loadHighs(); const k=tmKey()+(cres?"|cx|"+cres.key:""); if(k!==TMKEY){TMKEY=k; schedule();} else if(TMH) el.innerHTML=TMH; else render(); }
+  loadHighs(); const k=tmKey()+(cres?"|cx|"+cres.key+"|"+JSON.stringify(CXRBREM):""); if(k!==TMKEY){TMKEY=k; schedule();} else if(TMH) el.innerHTML=TMH; else render(); }
 let TMH="";
 window.TMHTML=()=>TMH||`<p class="status">計算中…</p>`;
 const VIEW=document.getElementById("view"); if(VIEW) new MutationObserver(onPage).observe(VIEW,{childList:true});
