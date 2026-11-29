@@ -136,21 +136,27 @@
     for (const it of items) { const g = groups.find(x => x.key === it.key); const k = it.s + '|' + g.need.slice().sort().join('|'); (cls[k] = cls[k] || []).push(it); }
     for (const [k, its] of Object.entries(cls)) {
       const keys = [...new Set(its.map(i => i.key))]; if (keys.length < 2) continue;
-      const need = k.split('|').slice(1), ds = D.filter(d => need.includes(d.t));
-      // 一番近い設備ごとに分けてから、その設備のまわりの角度の順に
-      const near = it => { let b = 0, bd = Infinity; ds.forEach((d, i) => { const q = Math.hypot(it.x + it.s / 2 - d.x - d.w / 2, it.y + it.s / 2 - d.y - d.w / 2); if (q < bd) { bd = q; b = i; } }); return b; };
-      const byDev = {}; for (const it of its) (byDev[near(it)] = byDev[near(it)] || []).push(it);
-      const order = [];
-      for (const [di, arr] of Object.entries(byDev)) {
-        const d = ds[di], cx = d.x + d.w / 2, cy = d.y + d.w / 2;
-        arr.forEach(it => it._a = Math.atan2(it.y + it.s / 2 - cy, it.x + it.s / 2 - cx));
-        arr.sort((a, b) => a._a - b._a);
-        let gi = 0, gap = -1; for (let i = 0; i < arr.length; i++) { const nx = arr[(i + 1) % arr.length]._a + (i + 1 === arr.length ? 2 * Math.PI : 0); if (nx - arr[i]._a > gap) { gap = nx - arr[i]._a; gi = (i + 1) % arr.length; } }
-        order.push(...arr.slice(gi), ...arr.slice(0, gi));
+      // 11/29 ユーザー: 少ない物が多い物に囲まれないように。少ない物から順に、外側(同じ種類のマスと接していない辺が長い所)を起点に、
+      //   隣り合うマスへ広げて割り当てる。一番多い物が残りの全部
+      const adj = (a, b) => { const ox = Math.min(a.x + a.s, b.x + b.s) - Math.max(a.x, b.x), oy = Math.min(a.y + a.s, b.y + b.s) - Math.max(a.y, b.y);
+        return (ox > 0 && (a.y + a.s === b.y || b.y + b.s === a.y)) ? ox : (oy > 0 && (a.x + a.s === b.x || b.x + b.s === a.x)) ? oy : 0; };
+      const nb = its.map(a => its.map(b => a === b ? 0 : adj(a, b)));
+      const exp = i => 4 * its[i].s - nb[i].reduce((x, y) => x + y, 0);   // 外に出ている辺の長さ
+      const cnt = keys.map(kk => [kk, its.filter(i => i.key === kk).length]).sort((a, b) => a[1] - b[1]);
+      const free = new Set(its.map((_, i) => i));
+      for (let ci = 0; ci < cnt.length - 1; ci++) {
+        const [kk, n] = cnt[ci]; let seed = -1;
+        for (const i of free) if (seed < 0 || exp(i) > exp(seed)) seed = i;
+        const got = [seed]; free.delete(seed);
+        while (got.length < n && free.size) {
+          let bi = -1, bs = -Infinity;
+          for (const i of free) { const t = got.reduce((x, g) => x + nb[g][i], 0); if (!t) continue; const sc = t * 10 + exp(i); if (sc > bs) { bs = sc; bi = i; } }
+          if (bi < 0) for (const i of free) { const d = Math.hypot(its[i].x - its[seed].x, its[i].y - its[seed].y); const sc = -d; if (sc > bs) { bs = sc; bi = i; } }
+          got.push(bi); free.delete(bi);
+        }
+        for (const i of got) its[i].key = kk;
       }
-      const cnt = keys.map(kk => [kk, its.filter(i => i.key === kk).length]).sort((a, b) => b[1] - a[1]);
-      let p = 0; for (const [kk, n] of cnt) for (let j = 0; j < n; j++) order[p++].key = kk;
-      for (const it of its) delete it._a;
+      for (const i of free) its[i].key = cnt[cnt.length - 1][0];
     }
     return items;
   }
