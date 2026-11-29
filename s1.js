@@ -229,9 +229,9 @@ function envBlock(X){
   const grLeg=sp.groups.map(G=>`<li><span class="envsw num" style="background:${envCol(G.need)}">${G.key+1}</span><span>${esc(G.fac||G.p)}</span>${G.fac&&G.p?`<span class="envp">(<span>${esc(G.p)}</span>)</span>`:""} ×${G.n}<small><span>${esc(G.sub)}</span></small></li>`).join("");
   let body="";
   if(busy) body=`<p class="envmsg"><span class="cxspin"></span><span>計算中…</span> <span class="envsec">${Math.floor((Date.now()-ENVL.t0)/1000)}</span><span>秒</span></p>`;
-  else if(res===null) body=`<p class="envmsg">この配置は、ほかの設備の範囲にかからないように全部を並べる置き方が見つかりませんでした。</p><p><button type="button" class="cxbtn envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">もう一度計算する</button></p>`;
-  else if(res) body=`<div class="envfig">${envSVG(sp,res)}</div><ul class="envleg">${devLeg}${grLeg}</ul><p class="foot">何もない平らな土地に置いた場合の例です(1目盛り=1マス、点線の四角=設備の範囲)。範囲に1マスでもかかれば効果があり、ほかの設備の範囲にはかからないように置いています(暖かい同士は猛暑になり、猛暑と猛暑・猛暑と暖かいが重なると、どの温度帯でもなくなるため)。全体の広さは約${res.box[2]}×${res.box[3]}マスです。</p><p><button type="button" class="cxbtn envgo sub" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">別の例を計算する</button></p>`;
-  else body=`<p>ヒーター・クーラーを使う畑・森・施設が全部収まる置き方を計算して、図で出します(10〜20秒ほどかかります)。</p><p><button type="button" class="cxbtn envgo" data-envgo="${encodeURIComponent(sp.key)}">配置例を計算</button></p>`;
+  else if(res===null) body=`<p class="envmsg">この配置は、ほかの設備の範囲にかからないように全部を並べる置き方が見つかりませんでした。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">もう一度計算する</button></p>`;
+  else if(res) body=`<div class="envfig">${envSVG(sp,res)}</div><ul class="envleg">${devLeg}${grLeg}</ul><p class="foot">何もない平らな土地に置いた場合の例です(1目盛り=1マス、点線の四角=設備の範囲)。範囲に1マスでもかかれば効果があり、ほかの設備の範囲にはかからないように置いています(暖かい同士は猛暑になり、猛暑と猛暑・猛暑と暖かいが重なると、どの温度帯でもなくなるため)。全体の広さは約${res.box[2]}×${res.box[3]}マスです。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">別の例を計算する</button></p>`;
+  else body=`<p>ヒーター・クーラーを使う畑・森・施設が全部収まる置き方を計算して、図で出します。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}">配置例を計算</button></p>`;
   ENVL.cur=sp;
   return `<section class="area envlay" id="envlay"><h3>ヒーター・クーラーの置き方の例</h3>${body}</section>`;
 }
