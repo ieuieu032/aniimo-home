@@ -1,12 +1,12 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=e48839dbdf', 'calc.js?v=e48839dbdf', 'gen.js?v=e48839dbdf', 'post.js?v=e48839dbdf', 'envlay.js?v=e48839dbdf');
+importScripts('highs.js?v=c4e40d3604', 'calc.js?v=c4e40d3604', 'gen.js?v=c4e40d3604', 'post.js?v=c4e40d3604', 'envlay.js?v=c4e40d3604');
 let H = null, S = null, GEN = null, POST = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=e48839dbdf')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=c4e40d3604')).arrayBuffer();
     H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=e48839dbdf')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=c4e40d3604')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=e48839dbdf`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=c4e40d3604`)).json(); return TPL[lv]; }
 function toPage(T, r, lv, cond) {
   const xs = []; T.vars.forEach((v, k) => { if (Math.abs(r.x[k]) > 1e-6) xs.push([v[0], r.x[k]]); });
   const sw = cond.sw ? Object.fromEntries(xs.filter(([k]) => k.startsWith('z:')).map(([k, v]) => [k.slice(2), v])) : null;
@@ -45,7 +45,7 @@ function why(T, cond) {
 }
 onmessage = async (e) => {
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=e48839dbdf')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=c4e40d3604')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
       const r = ENVLAY.solveMIP(H, e.data.devs, e.data.groups, e.data.opt || {}); postMessage({ type: 'envlay', id: e.data.id, r }); }
     catch (err) { postMessage({ type: 'envlay', id: e.data.id, r: null, err: String(err && err.message || err) }); }
     return; }
@@ -98,7 +98,8 @@ onmessage = async (e) => {
     // 11/28 ユーザー: 「使い切りOKのサブだけ」: 材料をほかのレシピと取り合うサブ(post.js で own が付かないもの)を外して解き直す
     for (let it = 0; cond.ms && cond.msOwn && !cond.sw && it < 6; it++) {
       const bad = []; for (const g of o.proc) if (!g.lvup) for (const i of g.items) if (i.sub && !i.own) bad.push('サブ:' + i.r);
-      if (!bad.length) break; cond.noVarPrefix = (cond.noVarPrefix || []).concat(bad);
+      if (!bad.length) break; postMessage({ id, type: 'envchk', it, k: 'own' });   // 11/30 ユーザー: 99%のあと長く待つ → 何をしているか出す
+      cond.noVarPrefix = (cond.noVarPrefix || []).concat(bad);
       const f2 = AniimoCalc.calc(T, cond, H, {}); if (!f2) break; full = f2; o = toPage(T, full, lv, cond);
     }
     if (cond.ms && cond.msOwn) for (const g of o.proc) g.items = g.items.filter(i => !(i.sub && !i.own));   // 念のため(外しきれなかったサブは出さない)

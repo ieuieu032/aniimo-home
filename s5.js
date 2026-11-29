@@ -424,7 +424,7 @@ function RBOWNUI(){
   for(const a of DATA.animo){ if(a.form!=="虹色"||seen.has(a.name)) continue; seen.add(a.name); const ks=AB.filter(x=>(a.ab[x]||0)>=4); if(!ks.length) continue; all.push(a.name); for(const k of ks) (by[k]=by[k]||[]).push(a.name); }
   const tabs=AB.filter(k=>by[k]); if(!tabs.includes(RBTAB)) RBTAB=tabs[0];
   const tot=Object.values(state.rbown).reduce((t,v)=>t+(+v||0),0), q=RBNZ(RBQ);
-  const row=(n,hide)=>{ const v=+state.rbown[n]||0; return `<label class="rbo-row"${hide?" hidden":""} data-ja="${esc(n)}"><span>${NML(n)}</span> <select data-rbown="${esc(n)}">${[0,1,2,3].map(i=>`<option value="${i}"${v===i?" selected":""}>${i?i+"体":"なし"}</option>`).join("")}</select></label>`; };
+  const row=(n,hide)=>{ const v=+state.rbown[n]||0; return `<label class="rbo-row"${hide?" hidden":""} data-ja="${esc(n)}"><span>${NML(n)}</span> <select data-rbown="${esc(n)}">${Array.from({length:11},(_,i)=>i).map(i=>`<option value="${i}"${v===i?" selected":""}>${i?i+"体":"なし"}</option>`).join("")}</select></label>`; };
   const cnt=k=>by[k].reduce((t,n)=>t+(+state.rbown[n]||0),0);
   const tabh=`<div class="rbo-tabs" role="tablist">${tabs.map(k=>`<button type="button" role="tab" class="rbo-tab" data-rbtab="${esc(k)}" aria-selected="${!q&&k===RBTAB}"><span>${esc(k)}</span>${cnt(k)?` <b class="rbo-n">${cnt(k)}</b>`:""}</button>`).join("")}</div>`;
   const panels=tabs.map(k=>`<div class="rbo-grp" role="tabpanel" data-rbpanel="${esc(k)}"${q||k!==RBTAB?" hidden":""}>${by[k].map(n=>row(n,false)).join("")}</div>`).join("")+`<div class="rbo-grp" data-rbpanel="__q"${q?"":" hidden"}>${all.map(n=>row(n,!q||!RBNZ(n).includes(q))).join("")}</div>`;
