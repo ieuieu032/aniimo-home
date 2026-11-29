@@ -197,6 +197,24 @@ function apply(T, cond, allow) {
     for (const [nm, cur] of cu.devs) { const di = T.ix[nm]; if (di === undefined) continue; V.push(['重増:' + nm, 0, 1, 1, 0]); const ei = V.length - 1; any.push([ei, 1]); R.push([[[di, 1], [ei, -M]], cur + 1 - M, Infinity]); }
     if (any.length) R.push([any, 1, Infinity]);
   }
+  // 11/29 ユーザー: 入らない組み合わせを先に除く式(envlay/cuts.js で作り、1マス単位でも確かめたもの)。重なりに使うヒーター1台・クーラー1台のときだけ効く
+  //   A = ヒーターだけ、B = クーラーだけ、AB = 両方にかかる置くもの(大きさ 4/8/10)。暖凍・猛涼は本体の大きさが同じなので同じ式
+  if (cond.envPair !== false && G.ENV_PAIR_CUTS) for (const [a, b] of [['暖', '凍'], ['猛', '涼']]) {
+    const hi = T.ix['H' + a], ci = T.ix['C' + b]; if (hi === undefined || ci === undefined) continue;
+    const zv = { A: {}, B: {}, AB: {} };
+    V.forEach((v, i) => { const nm = v[0], md = nm.split(':').pop(); const z = md === a ? 'A' : md === b ? 'B' : md === a + b ? 'AB' : ''; if (!z) return;
+      const sz = nm.includes('砂城') || nm.includes('ハンモック') ? '10' : (nm.startsWith('畑:') || nm.startsWith('虹:畑:')) ? '4' : (nm.startsWith('森:') || nm.startsWith('虹:森:')) ? '8' : ''; if (!sz) return;
+      (zv[z][sz] = zv[z][sz] || []).push(i); });
+    const ab = [].concat(...Object.values(zv.AB)); if (!ab.length) continue;
+    V.push(['重組:' + a + b, 0, 1, 1, 0]); const ui = V.length - 1;
+    R.push([ab.map(i => [i, 1]).concat([[ui, -100]]), -Infinity, 0]);   // 両方にかかる物を置くなら u=1
+    const M = 100;
+    for (const cu of G.ENV_PAIR_CUTS) {
+      const co = []; for (const [k, w] of Object.entries(cu.c)) { const [z, sz] = k.split(':'); for (const i of (zv[z][sz] || [])) co.push([i, w]); }
+      if (!co.length) continue;
+      R.push([co.concat([[hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, cu.t + M]);   // u=1 かつ 1台ずつのとき Σc・数 ≦ t
+    }
+  }
   const rows = R.filter((r, i) => !drop.has(i));
   for (const r of rbRows) rows.push(r);
   for (const r of flRows) rows.push(r);
