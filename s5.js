@@ -219,11 +219,11 @@ function acqKey(x){ const m=String(x).match(/^(.*?)\((.*)\)$/), b=m?m[1]:String(
 const NMA=x=>{ const k=acqKey(x); return k?`<button type="button" class="wk" data-acq="${esc(k)}">${NML(x)}</button>`:NML(x); };
 function acqHTML(k){ const a=ACQ[k]; if(!a) return "";
   const P=xs=>xs.map(p=>`<span class="nm">${esc(p)}</span>`).join(" / ");
+  const sec=(t,body)=>`<div class="acqs" role="heading" aria-level="5">${t}</div>${body}`;
   let h=`<div class="acqt">${NML(k)}</div><dl>`;
-  if(a.p) h+=`<dt>出る地域</dt><dd>${P(a.p)}</dd>`;
-  if(a.c) h+=`<dt>出現条件</dt><dd><span>${esc(a.c)}</span></dd>`;
-  if(a.e) h+=`<dt>進化元</dt><dd>${NML(a.e[0])} Lv.${a.e[1]}</dd>${a.e[2].length?`<dt>進化の条件</dt><dd>${a.e[2].map(x=>`<span class="acqx">${esc(x)}</span>`).join("")}</dd>`:""}`;
-  if(a.s) h+=`<dt>入手方法</dt><dd><span>${esc(a.s)}</span></dd>`;
+  if(a.p||a.c) h+=sec("野生で捕まえる",(a.p?`<dt>出る地域</dt><dd>${P(a.p)}</dd>`:"")+(a.c?`<dt>出現条件</dt><dd><span>${esc(a.c)}</span></dd>`:""));
+  if(a.e) h+=sec("進化させる",`<dt>進化元</dt><dd>${NML(a.e[0])} Lv.${a.e[1]}</dd>${a.e[2].length?`<dt>進化の条件</dt><dd>${a.e[2].map(x=>`<span class="acqx">${esc(x)}</span>`).join("")}</dd>`:""}`);
+  if(a.s) h+=sec("そのほかの入手方法",`<dd class="acqw"><span>${esc(a.s)}</span></dd>`);
   return h+`</dl><p class="foot">細かい出現位置は、ゲーム内のアニモノートの「分布確認」で見られます。</p>`; }
 window.__acq={ACQ,acqHTML};   // 確認用
 (function(){
