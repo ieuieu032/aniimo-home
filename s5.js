@@ -224,7 +224,7 @@ function acqHTML(k){ const a=ACQ[k]; if(!a) return "";
   if(a.c) h+=`<dt>出現条件</dt><dd><span>${esc(a.c)}</span></dd>`;
   if(a.e) h+=`<dt>進化元</dt><dd>${NML(a.e[0])} Lv.${a.e[1]}</dd>${a.e[2].length?`<dt>進化の条件</dt><dd>${a.e[2].map(x=>`<span class="acqx">${esc(x)}</span>`).join("")}</dd>`:""}`;
   if(a.s) h+=`<dt>入手方法</dt><dd><span>${esc(a.s)}</span></dd>`;
-  return h+`</dl><p class="foot">細かい出現位置は、ゲーム内のアニモ図鑑の「分布確認」で見られます。</p>`; }
+  return h+`</dl><p class="foot">細かい出現位置は、ゲーム内のアニモノートの「分布確認」で見られます。</p>`; }
 window.__acq={ACQ,acqHTML};   // 確認用
 (function(){
   let pop=null, cur=null;
