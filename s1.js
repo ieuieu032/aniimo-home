@@ -336,7 +336,9 @@ function cxPanel(){
 }
 function cxFreeW(){ try{ if(CX.w) CX.w.terminate(); }catch(e){} CX.w=null; }
 function cxElapsed(){const t=Math.floor((Date.now()-(CX.t0||Date.now()))/1000); return `${t}秒経過`;}
-function cxPct(){return Math.max(1,Math.min(99,Math.round((CX.p||0)*100)));}
+function cxPct(){ let p=CX.p||0;
+  if(CX.ownMode){ if(CX.ownIt===undefined) p*=0.4; else { const S=[[.40,.75],[.75,.90],[.90,.97]], g=S[Math.min(CX.ownIt,2)], t=Math.min(.95,(Date.now()-CX.ownT0)/Math.max(5000,CX.ownBase||1)); p=g[0]+(g[1]-g[0])*t; } }
+  return Math.max(1,Math.min(99,Math.round(p*100))); }
 function cxTick(){const el=document.querySelector(".cxtime"); if(el) el.outerHTML=`<span class="cxtime">約${cxPct()}%・${cxElapsed()}</span>`; const b=document.querySelector(".cxbar i"); if(b) b.style.width=cxPct()+"%";}   // 要素ごと差し替え(翻訳が効くように)
 function cxToggle(){document.getElementById("view").insertAdjacentHTML("afterbegin",`<div class="ibrow" style="margin:0 0 10px"><div class="seg altsw cxsw" role="group" aria-label="配置の出し方" style="margin:0 0 10px"><button type="button" data-cx="0" aria-pressed="${!state.cx}">おすすめの配置</button><button type="button" data-cx="1" aria-pressed="${!!state.cx}">自分の条件で計算</button></div>${IBH(`<span class="ibp"><b>おすすめの配置</b>:施設は全部そのLvの最大レベルで、レシピも全部解放していて、虹色フォームのアニモは使わない前提の配置です。</span><span class="ibp"><b>自分の条件で計算</b>:施設のLvや、持っている虹色フォームのアニモなど、自分の条件に合わせて計算します。</span>`)}</div>`);}
 function cxRun(){
@@ -352,12 +354,12 @@ function cxRun(){
   for(const n of m.sp) if(!c.sp[n]){const k=CXSP[n]; if(k==="作") cond.noRecipe.push(n); else cond.noVarPrefix.push(k);}
   if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=04b8527d69"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
-      if(d.type==="envchk"){CX.envchk=d.k||"env"; render(); return;}
+      if(d.type==="envchk"){CX.envchk=d.k||"env"; if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="step"){if(CX.envchk){CX.envchk=false; render();} CX.n=d.n; if(d.p!==undefined) CX.p=Math.max(CX.p||0,d.p); cxTick(); return;}
       if(d.type==="final"){cxFreeW(); CX.res={key:CX.key,o:d.o,final:true}; CX.busy=false; clearInterval(CX.tm); CX.msg=`計算が終わりました(${(d.ms/1000).toFixed(1)}秒)。`; render(); return;}
       cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.why=d.type==="none"?(d.why||[]):[]; CX.msg=(d.type==="none"&&d.env)?"ヒーター・クーラーを、ほかの設備の範囲にかけずに並べられる配置が見つかりませんでした。条件を変えてください。":(d.type==="none"&&d.occMin)?`この条件では配置が組めませんでした。この条件なら、占有アニモは${d.occMin}体から組めます。`:d.type==="none"?(cxCond().occ!==undefined&&cxCond().occ!==""&&!(d.why||[]).length?"この条件では配置が組めませんでした。占有アニモの上限を増やしてください。":(CXMETA[state.lv].ev&&cxCond().slots>0&&(cxCond().dev||{}).lamp===0)?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":cxMoreChanged(cxCond())?"この条件では配置が組めませんでした。その他の条件で施設を減らしすぎていないか確かめてください(食料を作る畑なども要ります)。":"この条件では配置が組めませんでした。条件を変えてください。"):"計算できませんでした: "+d.err; render();};
     CX.w.onerror=e=>{cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.msg="計算できませんでした(計算の部品を読み込めません)。"; render();}; }
-  CX.id++; CX.key=key; CX.busy=true; CX.envchk=false; CX.res=null; CX.msg=""; CX.why=[]; CX.t0=Date.now(); CX.n=0; CX.p=0; clearInterval(CX.tm);
+  CX.id++; CX.key=key; CX.busy=true; CX.envchk=false; CX.ownIt=undefined; CX.ownBase=0; CX.ownMode=(()=>{try{const c=cxCond(); return !!(c&&!c.sw&&c.ms&&c.msOwn);}catch(e){return false;}})(); CX.res=null; CX.msg=""; CX.why=[]; CX.t0=Date.now(); CX.n=0; CX.p=0; clearInterval(CX.tm);
   CX.tm=setInterval(()=>{cxTick();},1000); render();
   CX.w.postMessage({id:CX.id, lv:+lv, cond});
 }
