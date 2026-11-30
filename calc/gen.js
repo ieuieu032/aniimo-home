@@ -168,6 +168,7 @@ function make(S) {
       if (lst.length) proc.push({ f, items: lst });
     }
     const rawsell = stableSort(xs.slice(), (a, b) => b[1] - a[1]).filter(([k, v]) => k.startsWith('売:') && v * 1440 >= 1 && !(k.slice(2) in RECIPE)).map(([k]) => DISP[k.slice(2)] || k.slice(2));
+    const rawd = {}; for (const [k, v] of xs) if (k.startsWith('売:') && v * 1440 >= 1 && !(k.slice(2) in RECIPE)) rawd[DISP[k.slice(2)] || k.slice(2)] = Math.round(v * 14400) / 10;   // 11/30 売る数(1日)
     const fd = stableSort(xs.filter(([k, v]) => k.startsWith('食:') && v * 1440 >= 0.5).map(([k, v]) => [k.slice(2), v * 1440]), (a, b) => b[1] - a[1]);
     const unit = n => n === 'サトウキビ' ? '本' : '個';
     const food = '食料は' + fd.map(([n, c]) => `${n}1日約${ceil(c)}${unit(n)}`).join('と') + 'を食料箱へ';
@@ -183,7 +184,7 @@ function make(S) {
       salt: pyround(['砂城', '砂城:真珠:None', '砂城:真珠:暖', '砂城:真珠:猛涼', '砂城:交互', '砂城:低', '砂城:真珠:旧'].reduce((a, k) => a + g(k), 0)), mitsu: R_('ミツドリ') + R_('ミツドリ:低'), wata: pyround(g('わたぐも') + g('わたぐも:高速') + g('わたぐも:花びら')),
       heat: pyround(g('H暖') + g('H猛')), cool: pyround(g('C涼') + g('C凍')), lamp: R_('L') };
     if (lv >= 15) { facs.pole = R_('電:ポール'); facs.mine_animo = pyround(g('鉱:銀') + g('鉱:宝石') + g('鉱:銅') + g('鉱:石英') + g('鉱山') + g('鉱:岩石') + g('鉱:粘土') - g('電:鉱4') - g('電:鉱5')); }
-    return { coin: r.coin, pts, occ, areas, food, proc, rawsell, wood, ore, woodT: L.wood_req ? L.wood_req / wood / 60 : 0, oreT: L.ore_req ? L.ore_req / ore / 60 : 0, facs, removed: null };
+    return { coin: r.coin, pts, occ, areas, food, proc, rawsell, rawd, wood, ore, woodT: L.wood_req ? L.wood_req / wood / 60 : 0, oreT: L.ore_req ? L.ore_req / ore / 60 : 0, facs, removed: null };
   }
   function rbTag(xs, x, fac, lv) {
     if (!xs.some(([k, v]) => k.startsWith('虹:') && v > 0.5)) return;

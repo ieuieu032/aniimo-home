@@ -15,7 +15,7 @@ function make(S) {
   function conv(c) {
     const areas = c.areas.map(([t, rows]) => [t, rows.map(r => { const o = {}; for (const [k, v] of Object.entries(r)) { if (k === 'tag' && v === null) continue; if (k === 'sub' && v === '') continue; o[k] = v; } return o; })]);
     return { removed: c.removed, coin: pyround(c.coin, 1), animo: c.occ, pts: pyround(c.pts, 3), wood: Math.floor(c.wood * 10 + 0.5) / 10, ore: Math.floor(c.ore * 10 + 0.5) / 10,
-      woodT: pyround(c.woodT), oreT: pyround(c.oreT), food: c.food, areas, proc: c.proc, rawsell: c.rawsell };
+      woodT: pyround(c.woodT), oreT: pyround(c.oreT), food: c.food, areas, proc: c.proc, rawsell: c.rawsell, rawd: c.rawd };
   }
   // levels.py fix(lv,o,well3=False,allup=False)
   function levels(lv, o) {
