@@ -346,11 +346,11 @@ function render(){
   }).join("");
   const nf=X.fixed.reduce((a,r)=>a+r.n,0);
   h+=`<div class="tmbody">`;
-  h+=`<h4 class="tsub">固定枠 <small>施設に置いたままにする${nf}体</small></h4>${state.nomatch?'<p class="foot" style="margin:0 0 6px">性格が合わない場合、鉱山・井戸などの生産は早見表の数字より遅くなります(性格一致の約83%の速さ)。</p>':''}<div class="rows">${fx}</div><ul class="notes"><li>固定枠のアニモは、施設に固定配置してください。建設画面を開いて対象のアニモを選び、固定したい施設の上に持っていって「OK」を押すと固定できます。固定しないと、ほかの作業に回したいアニモがヒーターや鉱山にかかりっきりになることがあります。</li></ul>`;
+  h+=`<h4 class="tsub">固定枠 <small>施設に置いたままにする${nf}体</small>${typeof IBH==="function"?IBH(`<span class="ibp">鉱山・井戸・ヒーターなど、アニモを置いたままにする施設の枠です。</span>`):""}</h4>${state.nomatch?'<p class="foot" style="margin:0 0 6px">性格が合わない場合、鉱山・井戸などの生産は早見表の数字より遅くなります(性格一致の約83%の速さ)。</p>':''}<div class="rows">${fx}</div><ul class="notes"><li>固定枠のアニモは、施設に固定配置してください。建設画面を開いて対象のアニモを選び、固定したい施設の上に持っていって「OK」を押すと固定できます。固定しないと、ほかの作業に回したいアニモがヒーターや鉱山にかかりっきりになることがあります。</li></ul>`;
 
   // need
   const nd=X.need.map(r=>`<div class="row"><div class="p"><span style="color:var(--muted);font-weight:500;font-size:.85em">${r[2].map(x=>PERS[x]?NM(x)+`(${PERS[x]})`:NM(x)).join("・")}</span><br>${NM(r[0])}</div><div class="n nx" style="white-space:nowrap">${(v=>v<0.1?"0.1体分未満":v.toFixed(1)+"体分")(r[1]*(state.nomatch?1.2:1))}</div><div class="to"></div></div>`).join("");
-  h+=`<h4 class="tsub">加工に必要な能力 <small>能力Lv3・${state.nomatch?"性格一致なし":"性格一致"}のアニモが加工だけをした場合の何体分か</small>${typeof IBH==="function"?IBH(`<span class="ibp">加工施設を動かすのに、どの能力のアニモがどれだけ要るかです。この分を「固定されない枠」のアニモで受け持ちます。</span>`):""}</h4><div class="rows need">${nd}</div>`;
+  h+=`<h4 class="tsub">加工に必要な能力 <small>能力Lv3・${state.nomatch?"性格一致なし":"性格一致"}のアニモが加工だけをした場合の何体分か</small>${typeof IBH==="function"?IBH(`<span class="ibp">加工施設を動かすのに、どの能力のアニモがどれだけ要るかです。この分を「固定されない枠」のアニモで受け持ちます。</span><span class="ibp">能力Lvは、アニモのホーム能力(火・水・クラフトなど)のレベルです。</span><span class="ibp">性格一致は、加工施設ごとに合う性格(F・Sなどのアルファベット)をアニモが持っていることです。作業が速くなります。</span>`):""}</h4><div class="rows need">${nd}</div>`;
 
   // flex
   h+=`<h4 class="tsub">固定されない枠 <small>加工と畑・森の作業をするアニモ</small>${typeof IBH==="function"?IBH(`<span class="ibp">施設に固定しないアニモです。空いている時間に、加工と畑・森の作業をします。</span>`):""}</h4>`;
