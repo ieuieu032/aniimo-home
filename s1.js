@@ -239,7 +239,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=c4e40d3604"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=04b8527d69"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
@@ -341,7 +341,7 @@ function cxTick(){const el=document.querySelector(".cxtime"); if(el) el.outerHTM
 function cxToggle(){document.getElementById("view").insertAdjacentHTML("afterbegin",`<div class="ibrow" style="margin:0 0 10px"><div class="seg altsw cxsw" role="group" aria-label="配置の出し方" style="margin:0 0 10px"><button type="button" data-cx="0" aria-pressed="${!state.cx}">おすすめの配置</button><button type="button" data-cx="1" aria-pressed="${!!state.cx}">自分の条件で計算</button></div>${IBH(`<span class="ibp"><b>おすすめの配置</b>:施設は全部そのLvの最大レベルで、レシピも全部解放していて、虹色フォームのアニモは使わない前提の配置です。</span><span class="ibp"><b>自分の条件で計算</b>:施設のLvや、持っている虹色フォームのアニモなど、自分の条件に合わせて計算します。</span>`)}</div>`);}
 function cxRun(){
   const lv=state.lv, m=CXMETA[lv], c=cxCond(), key=cxKey();
-  const cond={swMax:(c.sw&&+c.swMax)?+c.swMax:undefined, occMax:(c.occ!==undefined&&c.occ!=="")?+c.occ:undefined, slots:m.ev?c.slots:0, rb:{}, rbOwn:m.rb.map(a=>[+c.rb[a[0]]||0, a[1]]).filter(a=>a[0]>0), rbMinMine:0, noRecipe:[], noVarPrefix:[], sw:!!c.sw, ms:!c.sw&&!!c.ms, msOwn:!c.sw&&!!c.ms&&!!c.msOwn, human:cxHumSum(c), humN:Math.max(1,cxHums(c).filter(x=>x>0).length)};
+  const cond={swMax:(c.sw&&+c.swMax)?+c.swMax:undefined, occMax:(c.occ!==undefined&&c.occ!=="")?+c.occ:undefined, slots:m.ev?c.slots:0, rb:{}, rbOwn:m.rb.map(a=>[+c.rb[a[0]]||0, a[1]]).filter(a=>a[0]>0), rbMinMine:0, noRecipe:[], noVarPrefix:[], sw:!!c.sw, ms:!c.sw&&!!c.ms, msOwn:!c.sw&&!!c.ms&&!!c.msOwn, human:cxHumSum(c), humN:Math.max(1,cxHums(c).filter(x=>x>0).length), humH:cxHums(c).filter(x=>x>0)};
   if(m.poleFl){ const on=cxPoleU(c,m).filter(l=>l>0), n5=on.filter(l=>l>=5).length, k=Math.min(c.prb===undefined?0:+c.prb, n5), W5=m.poleMax>=5?m.poleW:CXPOLEW[5];   // 11/25 ユーザー: 1本ずつのLv。Lv.5 は雷Lv4 の体数まで100%、残りは85%
     const W=on.filter(l=>l<5).reduce((s,l)=>s+CXPOLEW[l],0)+k*W5+(n5-k)*W5*0.85; cond.poleN=on.length; cond.poles=cxPoleU(c,m).slice(); cond.pole_w=on.length?W/on.length:m.poleW; cond.poleLv=on.length?Math.max(...on):m.poleMax; if(cond.poleLv>=5) cond.poleL4=k; }
   else if(m.poleMax){ cond.pole_w=m.poleW; cond.poleLv=m.poleMax; }
@@ -350,7 +350,7 @@ function cxRun(){
   const ms=c.must.filter(Boolean); if(ms.length) cond.must=ms.map(it=>{const sum={}; for(const [k,d,mul,o] of cxTree(it,c.own[it]||{})) if(o) sum[k]=(sum[k]||0)+mul; return {item:it, perDay:40, owned:Object.entries(sum)};});
   if(cond.must) cond.resOff=[...new Set(cond.must.flatMap(x=>x.owned.map(o=>o[0])))];   // 11/24 ユーザー: 持っている材料は取り合いの余りを残さなくてよい
   for(const n of m.sp) if(!c.sp[n]){const k=CXSP[n]; if(k==="作") cond.noRecipe.push(n); else cond.noVarPrefix.push(k);}
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=c4e40d3604"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=04b8527d69"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; render(); return;}
       if(d.type==="step"){if(CX.envchk){CX.envchk=false; render();} CX.n=d.n; if(d.p!==undefined) CX.p=Math.max(CX.p||0,d.p); cxTick(); return;}

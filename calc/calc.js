@@ -114,6 +114,14 @@ function apply(T, cond, allow) {
       const ei = T.ix['電井:' + nm];   // 11/26 ユーザー: 電力モードの施設では人は作業できない
       R.push([[[hi, 1], [vi, -K]].concat(ei !== undefined ? [[ei, K]] : []), -Infinity, 0]); hv[nm] = hi; }
     if (hs.length) R.push([hs, -Infinity, Math.min(24 * K, cond.human) / 24]);
+    // 11/30 ユーザー: キャラの作業は1人1か所だけ(1日の途中で作業場所を変えない)。キャラ c が場所 r で作業する = 2値 a[c][r]、
+    //   1人の場所は1つまで、場所 r の時間 ≦ そこで作業するキャラの時間の合計
+    const HH = (cond.humH || []).filter(h => h > 0);
+    if (HH.length && hs.length) {
+      const A = HH.map((h, c) => hs.map(([hi], j) => { V.push(['人割:' + c + ':' + j, 0, 1, 1, 0]); return V.length - 1; }));
+      HH.forEach((h, c) => R.push([A[c].map(ai => [ai, 1]), -Infinity, 1]));
+      hs.forEach(([hi], j) => R.push([[[hi, 1]].concat(HH.map((h, c) => [A[c][j], -Math.min(24, h) / 24])), -Infinity, 0]));
+    }
     const mn = ['鉱:銅', '鉱:石英', '鉱:宝石', '鉱:銀'].filter(n => hv[n] !== undefined), p4 = T.ix['電:鉱4'], p5 = T.ix['電:鉱5'];   // 鉱山の電力モードは鉱石をまとめた数
     if (mn.length && (p4 !== undefined || p5 !== undefined)) R.push([mn.map(n => [hv[n], 1]).concat(mn.map(n => [T.ix[n], -K]), p4 !== undefined ? [[p4, K]] : [], p5 !== undefined ? [[p5, K]] : []), -Infinity, 0]);
   }
