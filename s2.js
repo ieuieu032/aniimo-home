@@ -32,5 +32,6 @@
   sync(); new MutationObserver(sync).observe(segL,{attributes:true,subtree:true,attributeFilter:["aria-pressed"]});
   mb.addEventListener("click",()=>miniOpen(!mini.classList.contains("open")));
   ms.addEventListener("click",e=>{ const b=e.target.closest("button[data-mlv]"); if(!b) return; const t=document.getElementById("lv"+b.dataset.mlv); if(t) t.click(); miniOpen(false); });
-  new IntersectionObserver(es=>{ const out=!es[0].isIntersecting&&es[0].boundingClientRect.top<0; mini.classList.toggle("show",out); mini.setAttribute("aria-hidden",!out); if(!out) miniOpen(false); }).observe(ctl);
+  new IntersectionObserver(es=>{ const out=!es[0].isIntersecting&&es[0].boundingClientRect.top<0; mini.classList.toggle("show",false); mini.setAttribute("aria-hidden",true);   // 12/2 固定をやめた
+  if(!out) miniOpen(false); }).observe(ctl);
 }catch(e){} })();

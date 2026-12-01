@@ -281,7 +281,7 @@ function sellBlock(X){
   return h+`</section>`;
 }
 
-function ZT(h){ h=+h||0; return h>=48?`次のLvまで約${Math.round(h/24)}日(在庫ゼロから)`:`次のLvまで約${Math.round(h)}時間(在庫ゼロから)`; }   // 11/30
+function ZT(h){ h=+h||0; return h>=48?`約${Math.round(h/24)}日でLvアップ`:`約${Math.round(h)}時間でLvアップ`; }   // 12/2 ユーザー: 短く。在庫ゼロからの話は ⓘ へ   // 11/30
 // 11/30 ユーザー: 目次ボタンは下にスクロールしている間は隠し、上に戻すと出す
 (function(){ let y0=scrollY, t=0; addEventListener("scroll",()=>{ const b=document.getElementById("tocfab"); if(!b) return; const y=scrollY;
   if(Math.abs(y-y0)<8) return; b.classList.toggle("fabhide", y>y0&&y>200&&b.getAttribute("aria-expanded")!=="true"); y0=y; },{passive:true}); })();
@@ -297,6 +297,12 @@ function ZT(h){ h=+h||0; return h>=48?`次のLvまで約${Math.round(h/24)}日(�
     if(!on){ on=true; setTimeout(()=>{ on=false; const a=[...q]; q=new Set(); a.forEach(walk); },0); } });
   const go=()=>{ walk(document.body); mo.observe(document.body,{childList:true,subtree:true,characterData:true}); };
   if(document.body) go(); else addEventListener("DOMContentLoaded",go); })();
+
+// 12/2 ユーザー: 目次に今読んでいる場所の印
+(function(){ let t=0; function upd(){ t=0; const nav=document.getElementById("side-nav"); if(!nav) return; const as=[...nav.querySelectorAll('a[href^="#"]')]; let cur=null;
+  for(const a of as){ const el=document.getElementById(a.getAttribute("href").slice(1)); if(!el||!el.getClientRects().length) continue; if(el.getBoundingClientRect().top<140) cur=a; }
+  as.forEach(a=>a.classList.toggle("cur",a===cur)); }
+  addEventListener("scroll",()=>{ if(!t) t=setTimeout(upd,120); },{passive:true}); addEventListener("load",upd); setTimeout(upd,800); })();
 
 function procAll(PG){ const fl=((CXMETA[state.lv]||{}).fl||[]).filter(x=>x[1]==="u"&&x[4]==="k"); if(!fl.length) return PG;
   const by={}; PG.forEach(P=>{ (by[P.f]=by[P.f]||{f:P.f,gs:[]}).gs.push(...P.gs); });
@@ -521,8 +527,8 @@ ${(d.made.some(x=>x.note)||d.stock.length)?`<p class="foot" style="margin:4px 0 
   h+=`<div id="result"><h2 style="font-size:1.3rem">Lv.${state.lv}${(EV||RBV||ALT||G2||(!state.nf&&(+state.lv>=10)))?`<small style="font-size:.6em;color:var(--muted);margin-left:8px">${esc([!state.nf&&(+state.lv>=10)?"イベント対応":"",EV?L["ev"+EV].tag:"",RBV?L1[RBV].tag:"",G2?L.alt2.tag:"",MSO?"時々切り替える":""].filter(Boolean).join("・"))}</small>`:""}</h2></div>`;
   h+=`<div class="stats">
     <div class="stat coin"><span class="k">コイン</span><span class="v">約${Math.round(X.coin*1440/10000).toLocaleString("en-US")}万<small style="font-size:.6em">/日</small></span></div>
-    <div class="stat wood"><span class="k"><span class="nm">${esc(L.mat?L.mat.wi:"木材")}</span></span><span class="v">約${Math.round(X.wood*1440/(L.mat?L.mat.wr:1)).toLocaleString("en-US")}<small style="font-size:.6em">個/日</small></span><span class="s">${ZT(X.woodT)}</span></div>
-    <div class="stat ore"><span class="k"><span class="nm">${esc(L.mat?L.mat.oi:"鉱砂")}</span></span>${X.ore>0?`<span class="v">約${Math.round(X.ore*1440/(L.mat?L.mat.orr:1)).toLocaleString("en-US")}<small style="font-size:.6em">個/日</small></span><span class="s">${ZT(X.oreT)}</span>`:`<span class="v">—</span><span class="s">鉱山はまだありません</span>`}</div>
+    <div class="stat wood"><span class="k"><span class="nm">${esc(L.mat?L.mat.wi:"木材")}</span></span><span class="v">約${Math.round(X.wood*1440/(L.mat?L.mat.wr:1)).toLocaleString("en-US")}<small style="font-size:.6em">個/日</small></span><span class="s">${ZT(X.woodT)}${typeof IBH==="function"?IBH(`<span class="ibp">在庫ゼロから、この配置で次のキャンパーLvに必要な数がそろうまでの目安です。</span>`):""}</span></div>
+    <div class="stat ore"><span class="k"><span class="nm">${esc(L.mat?L.mat.oi:"鉱砂")}</span></span>${X.ore>0?`<span class="v">約${Math.round(X.ore*1440/(L.mat?L.mat.orr:1)).toLocaleString("en-US")}<small style="font-size:.6em">個/日</small></span><span class="s">${ZT(X.oreT)}${typeof IBH==="function"?IBH(`<span class="ibp">在庫ゼロから、この配置で次のキャンパーLvに必要な数がそろうまでの目安です。</span>`):""}</span>`:`<span class="v">—</span><span class="s">鉱山はまだありません</span>`}</div>
     <div class="stat food"><span class="k">食料</span><span class="v">約${esc(X.foodC||"")}<small style="font-size:.6em">個/日</small></span><span class="s"><span class="nm">${esc(X.foodN||"")}</span>を食料箱へ</span></div>
   </div><p class="foot" style="margin:-8px 0 0">次のレベルアップに必要な木材・鉱砂:${esc(L.goal)}。</p>`;
   for(const [name,rows] of X.areas){
@@ -569,7 +575,7 @@ ${(d.made.some(x=>x.note)||d.stock.length)?`<p class="foot" style="margin:4px 0 
   fit(); window.addEventListener("resize",fit); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fit);})();
 document.getElementById("seg-level").addEventListener("click",e=>{const b=e.target.closest("button");if(b){if(state.lv!==b.dataset.lv){state.alt2=false; state.alt=false;} state.lv=b.dataset.lv; if(!D[state.lv].opts[state.k]) state.k=D[state.lv].opts.length-1; render();}});
 document.getElementById("view").addEventListener("change",e=>{const c=e.target.closest("input[data-chk]");if(c){if(/^ev\d$/.test(c.dataset.chk)){state.ev=c.checked?+c.dataset.chk.slice(2):0;} else if(c.dataset.chk==="alt") state.alt=c.checked; else state.alt2=c.checked;render();}});
-document.getElementById("view").addEventListener("click",e=>{const a=e.target.closest(".altsw button");if(a&&a.dataset.msw!==undefined){state.ms=a.dataset.msw==="1";render();return;}if(a&&a.dataset.rbv!==undefined){state.rbv=a.dataset.rbv;render();return;}if(a&&a.dataset.ev!==undefined){state.ev=+a.dataset.ev;render();return;}if(a&&a.dataset.nf!==undefined){state.nf=a.dataset.nf==="1";state.nfAt=Date.now();applyNF();if(!D[state.lv].opts[state.k])state.k=0;render();return;}if(a&&a.dataset.dm!==undefined){state.dm=a.dataset.dm;state.k=0;render();return;}if(a&&a.dataset.dl!==undefined){state.dl=a.dataset.dl==="1";state.k=0;render();return;}if(a){if(a.dataset.alt2!==undefined) state.alt2=a.dataset.alt2==="1"; else state.alt=a.dataset.alt==="1";render();return;}const b=e.target.closest(".opt");if(b){state.k=+b.dataset.k;render();const t=document.getElementById("result");if(t&&window.innerWidth<700){const y=t.getBoundingClientRect().top+window.scrollY-document.querySelector(".controls").offsetHeight-8;window.scrollTo({top:y,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}}});
+document.getElementById("view").addEventListener("click",e=>{const a=e.target.closest(".altsw button");if(a&&a.dataset.msw!==undefined){state.ms=a.dataset.msw==="1";render();return;}if(a&&a.dataset.rbv!==undefined){state.rbv=a.dataset.rbv;render();return;}if(a&&a.dataset.ev!==undefined){state.ev=+a.dataset.ev;render();return;}if(a&&a.dataset.nf!==undefined){state.nf=a.dataset.nf==="1";state.nfAt=Date.now();applyNF();if(!D[state.lv].opts[state.k])state.k=0;render();return;}if(a&&a.dataset.dm!==undefined){state.dm=a.dataset.dm;state.k=0;render();return;}if(a&&a.dataset.dl!==undefined){state.dl=a.dataset.dl==="1";state.k=0;render();return;}if(a){if(a.dataset.alt2!==undefined) state.alt2=a.dataset.alt2==="1"; else state.alt=a.dataset.alt==="1";render();return;}const b=e.target.closest(".opt");if(b){state.k=+b.dataset.k;render();const t=document.getElementById("result");if(t&&window.innerWidth<700){const y=t.getBoundingClientRect().top+window.scrollY-12;window.scrollTo({top:y,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}}});
 const GFIG={
   lv:()=>document.querySelector(".controls"),
   dl:()=>document.querySelector("#view .altsw:not(.dmsw):not(.nfsw):not(.evsw):not(.rbsw)"),
