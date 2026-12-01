@@ -365,3 +365,4 @@ button.tagib{width:auto;height:auto;border:0;background:none;padding:0;margin:0;
 .cxgo .cxstop{width:100%;padding:10px 18px;border-radius:999px;font:inherit;font-weight:700}
 .stats{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}.stat .v,.stat .s{overflow-wrap:anywhere}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cxwarn{color:#F0C77A}}:root[data-theme="dark"] .cxwarn{color:#F0C77A}
+.cxoccn{margin:6px 0 8px!important}
