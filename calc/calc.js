@@ -3,6 +3,7 @@
 //   cond: { slots: イベント枠(0=通常), pole_w: 発電ポール1本のW数, rb: 'none'|'all'|{施設の印: true/false},
 //           rbMinMine: 鉱山の虹の最小枠, occMax: 占有の上限, noRecipe: [レシピ名], extraRows: [...] }
 (function (G) {
+let TL = false;   // 12/1 時間の上限で打ち切った解きがあったか
 const CAPK = ['mine', 'well', 'hammock', 'salt', 'mitsu', 'wata', 'heat', 'cool', 'lamp', 'windmill', 'pole', 'mine_animo'];   // run3_par の caps と同じ順
 const CAPV = {
   mine: ['鉱山', '鉱:岩石', '鉱:粘土', '鉱:銅', '鉱:石英', '鉱:宝石', '鉱:銀'],
@@ -259,11 +260,17 @@ function toLP(M, obj, extra) {
   if (gi.length) { L.push('General'); for (let i = 0; i < gi.length; i += 20) L.push(' ' + gi.slice(i, i + 20).join(' ')); }
   L.push('End'); return L.join('\n');
 }
-function solveOnce(T, H, cond, allow, mode, ptMin) {
+function solveOnce(T, H, cond, allow, mode, ptMin, coinMin) {
   const M = apply(T, cond, allow); if (!M) return null;
   let obj;
   if (mode === 'pts') { obj = M.V.map(() => 0); for (const [i, c] of Object.entries(T.pts)) obj[+i] = c; }
   else if (typeof mode === 'number') { obj = M.V.map(() => 0); for (const [i, c] of M.R[mode][0]) obj[+i] += c; }   // 11/27 行の式を最大に(木材・鉱砂)
+  else if (mode === 'lexi') {   // 12/1 施設を1台ずつ減らす解き直しの代わり: コインが最大−0.5以上の中で、施設(鉱山・ポール以外)の数を最少に。同じ数ならコイン(差の付け方は通常と同じ)が多い方
+    obj = M.V.map(v => v[4] * 1e-4);
+    M.V.forEach((v, i) => { if (v[0].endsWith(':猛涼') || v[0].endsWith(':暖凍')) obj[i] -= 1e-8; });
+    for (const [i, c] of Object.entries(T.occ)) obj[+i] -= 1e-6 * c;
+    for (const k of Object.keys(CAPV)) if (k !== 'mine') for (const n of CAPV[k]) { const i = T.ix[n]; if (i !== undefined) obj[i] -= 1; }
+  }
   else {   // tiebreak(m3.py と同じ)
     obj = M.V.map(v => v[4]);
     M.V.forEach((v, i) => { if (v[0].endsWith(':猛涼') || v[0].endsWith(':暖凍')) obj[i] -= 1e-4; });
@@ -273,7 +280,10 @@ function solveOnce(T, H, cond, allow, mode, ptMin) {
   }
   const extra = [];
   if (ptMin !== null && ptMin !== undefined && Object.keys(T.pts).length) extra.push([Object.entries(T.pts).map(([i, c]) => [+i, c]), ptMin, Infinity]);
-  const r = H.solve(toLP(M, obj, extra), { mip_rel_gap: 1e-7, time_limit: 60 });
+  if (coinMin !== undefined && coinMin !== null) extra.push([Object.entries(T.coin).map(([i, c]) => [+i, c]), coinMin, Infinity]);
+  // 12/1 ユーザー: 「計算時間の上限を伸ばす」にチェックがあれば上限なし(正確に最大まで)
+  const r = H.solve(toLP(M, obj, extra), cond.noLimit ? { mip_rel_gap: 1e-7 } : { mip_rel_gap: 1e-7, time_limit: 60 });
+  if (r.Status === 'Time limit reached') TL = true;
   if (r.Status !== 'Optimal' && r.Status !== 'Time limit reached') return null;
   const x = new Float64Array(M.V.length);
   for (const [nm, c] of Object.entries(r.Columns)) { const i = +nm.slice(1); x[i] = c.Primal; }
@@ -297,10 +307,11 @@ function lbFix(T, H, cond) {
   c._cut = cut; return c;
 }
 function calc(T, cond, H, opt) {
-  const r = calc0(T, cond, H, opt);
+  TL = false;
+  const r = calc0(T, cond, H, opt); if (r) r.tl = TL;
   if (r || cond.lbOver || !hasMust(cond)) return r;
   const c = lbFix(T, H, cond); if (!c || !Object.keys(c._cut).length) return null;
-  const r2 = calc0(T, c, H, opt); if (r2) r2.lbCut = c._cut; return r2;
+  const r2 = calc0(T, c, H, opt); if (r2) { r2.lbCut = c._cut; r2.tl = TL; } return r2;
 }
 function calc0(T, cond, H, opt) {
   opt = opt || {};
@@ -319,17 +330,11 @@ function calc0(T, cond, H, opt) {
   if (T.lv !== 9 && (cond.slots || 0) > 0) { const p = S(null, 'pts', null); if (!p) return null; pm = p.pts - 1e-4; }
   const top = S(null, 'coin', pm); if (!top) return null;
   if (opt.quick) return Object.assign(top, { solves: n, ms: Date.now() - t0 });
-  let cur = caps(T, top.x); K = Object.keys(cur).filter(k => cur[k] > 0 && k !== 'mine' && k !== 'pole').length + 1; let r0 = S(cur, 'coin', pm) || top;
-  for (;;) {
-    let dropped = false;
-    for (const k of Object.keys(cur)) {
-      const v = cur[k]; if (v <= 0 || k === 'mine' || k === 'pole') continue;
-      const al = Object.assign({}, cur); al[k] = v - 1;
-      const r = S(al, 'coin', pm);
-      if (r && r.coin >= r0.coin - 0.5) { cur = caps(T, r.x); r0 = r; dropped = true; break; }
-    }
-    if (!dropped) break;
-  }
+  // 12/1 ユーザー: 施設を1台ずつ減らして解き直す代わりに、施設の数が最少の配置を1回で出す(全配置で結果が同じことを確かめた)。その台数でコイン最大を解き直す
+  let cur = caps(T, top.x); K = 1; red = 1; n++;
+  const lx = solveOnce(T, H, cond, cur, 'lexi', pm, top.coin - 0.5); if (opt.onStep) opt.onStep(n, lx, 0.6);
+  if (lx) cur = caps(T, lx.x);
+  const r0 = S(cur, 'coin', pm) || top;
   return Object.assign(r0, { solves: n, ms: Date.now() - t0, caps: cur });
 }
 const API = { calc, solveOnce, apply, toLP, caps, prep, rbGroup };

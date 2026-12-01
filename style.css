@@ -361,3 +361,4 @@ button.wk:hover,button.wk[aria-expanded="true"]{color:var(--accent);text-decorat
 #tocfab{transition:transform .25s,opacity .25s}#tocfab.fabhide{transform:translateY(140%);opacity:0;pointer-events:none}
 .nfsw,.mssw{width:max-content;max-width:100%}.swlbl{font-size:.78rem;color:var(--muted);margin:6px 0 3px}.swdesc{margin:0 0 10px!important}
 button.tagib{width:auto;height:auto;border:0;background:none;padding:0;margin:0;border-radius:0;font:inherit;line-height:inherit;cursor:pointer;vertical-align:baseline}button.tagib .tag{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.cxlongrow{margin:4px 0 6px;align-items:center}.cxlong{display:inline-flex;gap:6px;align-items:center}.cxtl{margin:6px 0 8px!important}
