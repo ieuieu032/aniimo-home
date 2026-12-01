@@ -4,6 +4,7 @@
 //           rbMinMine: 鉱山の虹の最小枠, occMax: 占有の上限, noRecipe: [レシピ名], extraRows: [...] }
 (function (G) {
 let TL = false;   // 12/1 時間の上限で打ち切った解きがあったか
+const BASEC = new Map();   // 12/1 時々切り替えるの土台の結果(Worker の中だけ。計算ごとに Worker は作り直す)
 const CAPK = ['mine', 'well', 'hammock', 'salt', 'mitsu', 'wata', 'heat', 'cool', 'lamp', 'windmill', 'pole', 'mine_animo'];   // run3_par の caps と同じ順
 const CAPV = {
   mine: ['鉱山', '鉱:岩石', '鉱:粘土', '鉱:銅', '鉱:石英', '鉱:宝石', '鉱:銀'],
@@ -317,9 +318,16 @@ function calc0(T, cond, H, opt) {
   opt = opt || {};
   if (cond.ms && cond.msGroups && !cond.sw) {   // 11/25 メイン＋サブ: 先に切り替えなしで解いて(施設を減らすところまで)、その施設の数のままサブを足して解き直す(まとめて解くと遅い)
     const t0 = Date.now(), c0 = Object.assign({}, cond, { ms: false, msGroups: undefined });
-    const on = opt.onStep, base = calc0(T, c0, H, Object.assign({}, opt, { onStep: on ? (n, r, p) => on(n, r, p * 0.85) : undefined })); if (!base) return null;
+    // 12/1 ユーザー: 「使い切りOKのサブだけ」の絞り込みでは外すのはサブ(土台の問題にない変数)だけなので、同じ土台の結果を使い回す(答えは同じ)
+    const bk = JSON.stringify([T.lv, !!opt.quick, Object.assign({}, c0, { noVarPrefix: (c0.noVarPrefix || []).filter(x => !x.startsWith('サブ:')), msOwn: undefined })]);
+    const on = opt.onStep; let base;
+    if (BASEC.has(bk)) { const c = BASEC.get(bk); if (c.tl) TL = true; base = Object.assign({}, c.r); if (on) on(base.solves, base, 0.85); }
+    else { const tl0 = TL; TL = false; base = calc0(T, c0, H, Object.assign({}, opt, { onStep: on ? (n, r, p) => on(n, r, p * 0.85) : undefined })); const tlb = TL; TL = tl0 || tlb;
+      if (base) { if (BASEC.size > 20) BASEC.clear(); BASEC.set(bk, { r: Object.assign({}, base), tl: tlb }); } }
+    if (!base) return null;
     if (opt.quick && !base.caps) base.caps = caps(T, base.x);
     const pm = (T.lv !== 9 && (cond.slots || 0) > 0) ? base.pts - 1e-4 : null;
+    if (opt.onPhase) opt.onPhase('ms');   // 12/1 ユーザー: 今何の計算をしているか
     const r = solveOnce(T, H, cond, base.caps, 'coin', pm); if (on) on(base.solves + 1, r, 0.99);
     return Object.assign(r && r.coin >= base.coin - 1e-6 ? r : base, { solves: base.solves + 1, ms: Date.now() - t0, caps: base.caps }); }
   prep(T); const t0 = Date.now(); let n = 0;
@@ -327,14 +335,15 @@ function calc0(T, cond, H, opt) {
   let red = 0, K = 1; const prog = () => red ? 0.30 + 0.68 * (1 - Math.exp(-red / Math.max(K, 1) * 1.2)) : Math.min(0.30, n * 0.10);
   const S = (al, mode, pm) => { n++; if (al) red++; const r = solveOnce(T, H, cond, al, mode, pm); if (opt.onStep) opt.onStep(n, r, prog()); return r; };
   let pm = null;
-  if (T.lv !== 9 && (cond.slots || 0) > 0) { const p = S(null, 'pts', null); if (!p) return null; pm = p.pts - 1e-4; }
-  const top = S(null, 'coin', pm); if (!top) return null;
+  const ph = k => { if (opt.onPhase) opt.onPhase(k); };
+  if (T.lv !== 9 && (cond.slots || 0) > 0) { ph('pts'); const p = S(null, 'pts', null); if (!p) return null; pm = p.pts - 1e-4; }
+  ph('top'); const top = S(null, 'coin', pm); if (!top) return null;
   if (opt.quick) return Object.assign(top, { solves: n, ms: Date.now() - t0 });
   // 12/1 ユーザー: 施設を1台ずつ減らして解き直す代わりに、施設の数が最少の配置を1回で出す(全配置で結果が同じことを確かめた)。その台数でコイン最大を解き直す
   let cur = caps(T, top.x); K = 1; red = 1; n++;
-  const lx = solveOnce(T, H, cond, cur, 'lexi', pm, top.coin - 0.5); if (opt.onStep) opt.onStep(n, lx, 0.6);
+  ph('lexi'); const lx = solveOnce(T, H, cond, cur, 'lexi', pm, top.coin - 0.5); if (opt.onStep) opt.onStep(n, lx, 0.6);
   if (lx) cur = caps(T, lx.x);
-  const r0 = S(cur, 'coin', pm) || top;
+  ph('final'); const r0 = S(cur, 'coin', pm) || top;
   return Object.assign(r0, { solves: n, ms: Date.now() - t0, caps: cur });
 }
 const API = { calc, solveOnce, apply, toLP, caps, prep, rbGroup };

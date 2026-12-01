@@ -1,12 +1,12 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=3b4467e001', 'calc.js?v=3b4467e001', 'gen.js?v=3b4467e001', 'post.js?v=3b4467e001', 'envlay.js?v=3b4467e001');
+importScripts('highs.js?v=1c2b360383', 'calc.js?v=1c2b360383', 'gen.js?v=1c2b360383', 'post.js?v=1c2b360383', 'envlay.js?v=1c2b360383');
 let H = null, S = null, GEN = null, POST = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=3b4467e001')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=1c2b360383')).arrayBuffer();
     H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=3b4467e001')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=1c2b360383')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=3b4467e001`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=1c2b360383`)).json(); return TPL[lv]; }
 function toPage(T, r, lv, cond) {
   const xs = []; T.vars.forEach((v, k) => { if (Math.abs(r.x[k]) > 1e-6) xs.push([v[0], r.x[k]]); });
   const sw = cond.sw ? Object.fromEntries(xs.filter(([k]) => k.startsWith('z:')).map(([k, v]) => [k.slice(2), v])) : null;
@@ -45,13 +45,14 @@ function why(T, cond) {
 }
 onmessage = async (e) => {
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=3b4467e001')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=1c2b360383')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
       const r = ENVLAY.solveMIP(H, e.data.devs, e.data.groups, e.data.opt || {}); postMessage({ type: 'envlay', id: e.data.id, r }); }
     catch (err) { postMessage({ type: 'envlay', id: e.data.id, r: null, err: String(err && err.message || err) }); }
     return; }
   const { id, lv, cond } = e.data;
   try {
     await ready(); const T = await tpl(lv); const t0 = Date.now();
+    const PH = k => postMessage({ id, type: 'phase', k });   // 12/1 ユーザー: 今何の計算をしているか
     if (cond.sw && cond.swMax) {   // 11/24 ユーザー: 1台で切り替えるレシピの数の上限
       AniimoCalc.prep(T); cond.swGroups = [];
       for (const [f, rs0] of Object.entries(S.FACS)) { const cnt = cond.fl && cond.fl[f] ? cond.fl[f].filter(l => l > 0).length : ((S.FACCOUNT[String(lv)] || {})[f] || 1); if (!cnt) continue; const rs = rs0.filter(r => T.ix['z:' + r] !== undefined); if (rs.length > 1) cond.swGroups.push([rs, cond.swMax * cnt, cnt]); }
@@ -60,7 +61,7 @@ onmessage = async (e) => {
       AniimoCalc.prep(T); cond.msGroups = [];
       for (const [f, rs0] of Object.entries(S.FACS)) { const cnt = cond.fl && cond.fl[f] ? cond.fl[f].filter(l => l > 0).length : ((S.FACCOUNT[String(lv)] || {})[f] || 1); if (!cnt) continue; const rs = rs0.filter(r => T.ix['z:' + r] !== undefined); if (rs.length) cond.msGroups.push([rs, cnt]); }
     }
-    let full = AniimoCalc.calc(T, cond, H, { onStep: (n, r, p) => postMessage({ id, type: 'step', n, p }) }); let anyTL = !!(full && full.tl);   // 11/22 ユーザー: 仮の結果は出さない
+    let full = AniimoCalc.calc(T, cond, H, { onStep: (n, r, p) => postMessage({ id, type: 'step', n, p }), onPhase: PH }); let anyTL = !!(full && full.tl);   // 11/22 ユーザー: 仮の結果は出さない
     if (!full) {   // 11/27 占有アニモの上限で組めないときは、この条件で組める一番少ない数を探して伝える
       let occMin; if (cond.occMax !== undefined && cond.occMax !== null) { const c0 = Object.assign({}, cond); delete c0.occMax; const r0 = AniimoCalc.calc(T, c0, H, { quick: true });
         if (r0) { let lo = cond.occMax + 1, hi = Math.round(r0.occ); while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (AniimoCalc.calc(T, Object.assign({}, cond, { occMax: mid }), H, { quick: true })) hi = mid; else lo = mid + 1; } occMin = hi; } }
@@ -74,7 +75,7 @@ onmessage = async (e) => {
       const ck = ENVLAY.check(H, sp.devs, sp.groups, { maxMs: 120000 }); if (ck.ok) { envBad = false; break; }
       envBad = true;
       cond.envCuts = (cond.envCuts || []).concat([ENVLAY.shrink(H, sp)]);
-      const f2 = AniimoCalc.calc(T, cond, H, { onStep: (n, r, p) => postMessage({ id, type: 'step', n, p }) });
+      const f2 = AniimoCalc.calc(T, cond, H, { onStep: (n, r, p) => postMessage({ id, type: 'step', n, p }), onPhase: PH });
       if (!f2) { postMessage({ id, type: 'none', why: [], env: true }); return; }
       full = f2; anyTL = anyTL || !!f2.tl;
     }
@@ -84,7 +85,7 @@ onmessage = async (e) => {
     for (let it = 0; cond.sw && cond.swMax && it < 4; it++) {
       const bad = new Set(o.proc.filter(g => !g.lvup && g.items.length > cond.swMax).map(g => g.f)); if (!bad.size) break;
       let ch = false; for (const gr of cond.swGroups) { const f = Object.keys(S.FACS).find(k => S.FACS[k].includes(gr[0][0])); if (bad.has(f) && gr[1] > gr[2]) { gr[1] -= 1; ch = true; } }
-      if (!ch) break; const f2 = AniimoCalc.calc(T, cond, H, {}); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
+      if (!ch) break; const f2 = AniimoCalc.calc(T, cond, H, { onPhase: PH }); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
     }
     // 11/27 メイン＋サブ: サブを2台に分けたせいで別のサブの置き場がなくなり、台数より多くなったとき → そのサブを使わずに解き直す
     for (let it = 0; cond.ms && !cond.sw && it < 3; it++) {
@@ -93,14 +94,14 @@ onmessage = async (e) => {
         const cnt = cond.fl && cond.fl[f] ? cond.fl[f].filter(l => l > 0).length : ((S.FACCOUNT[String(lv)] || {})[f] || 1);
         if (us.length > cnt) for (const g of us) if (g.items.every(i => i.sub)) for (const i of g.items) extra.push('サブ:' + i.r); }
       if (!extra.length) break; cond.noVarPrefix = (cond.noVarPrefix || []).concat(extra);
-      const f2 = AniimoCalc.calc(T, cond, H, {}); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
+      const f2 = AniimoCalc.calc(T, cond, H, { onPhase: PH }); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
     }
     // 11/28 ユーザー: 「使い切りOKのサブだけ」: 材料をほかのレシピと取り合うサブ(post.js で own が付かないもの)を外して解き直す
     for (let it = 0; cond.ms && cond.msOwn && !cond.sw && it < 6; it++) {
       const bad = []; for (const g of o.proc) if (!g.lvup) for (const i of g.items) if (i.sub && !i.own) bad.push('サブ:' + i.r);
       if (!bad.length) break; postMessage({ id, type: 'envchk', it, k: 'own' });   // 11/30 ユーザー: 99%のあと長く待つ → 何をしているか出す
       cond.noVarPrefix = (cond.noVarPrefix || []).concat(bad);
-      const f2 = AniimoCalc.calc(T, cond, H, {}); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
+      const f2 = AniimoCalc.calc(T, cond, H, { onPhase: PH }); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
     }
     if (cond.ms && cond.msOwn) for (const g of o.proc) g.items = g.items.filter(i => !(i.sub && !i.own));   // 念のため(外しきれなかったサブは出さない)
     postMessage({ id, type: 'final', o, solves: full.solves, ms: Date.now() - t0, tl: anyTL });   // 12/1 tl: 時間の上限で打ち切った
