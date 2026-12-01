@@ -398,7 +398,7 @@ function cxRun(){
 }
 function cxDn(n){return CXDISP[n]||n;}
 // 11/24 ユーザー: 計算結果を5つまで保存して、あとで見比べる(この端末のブラウザに保存)
-const CXSAVEN=5;
+const CXSAVEN=10;   // 12/2 ユーザー: 5 → 10
 function cxSaved(){ try{ const a=JSON.parse((localStorage.getItem("aniimo-cxsave")||"[]").split("森\uFF08植林地\uFF09").join("森(植林地)")); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function cxSaveSet(a){ try{ localStorage.setItem("aniimo-cxsave",JSON.stringify(a)); return true; }catch(e){ return false; } }
 function cxSum(lv,c){ const m=CXMETA[lv]||{}, p=[], S=t=>`<span>${t}</span>`; p.push(S(!c.sw&&c.ms?(c.msOwn?"使い切りOKのサブだけ":"時々切り替える"):c.sw?(+c.swMax?`こまめに切り替える(1台${c.swMax}つまで)`:"こまめに切り替える"):"切り替えない")); if(m.ev) p.push(S(c.slots?`イベント作物${c.slots}枠`:"イベント作物なし"));
