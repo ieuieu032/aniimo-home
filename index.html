@@ -6,6 +6,7 @@
 <title>[下書き] Aniimo ホーム配置早見表</title>
 <meta name="description" content="Aniimo(アニーモ)のホーム(キャンパー)配置の早見表。Lvごとの植えるもの・施設・加工・アニモ編成。">
 <meta name="robots" content="noindex,nofollow">
+<script>(function(){var k="aniimo-noga",q=location.search,off=false;try{if(/[?&]noga=1/.test(q))localStorage.setItem(k,"1");if(/[?&]noga=0/.test(q))localStorage.removeItem(k);off=localStorage.getItem(k)==="1";}catch(e){}var m=q.match(/[?&]noga=([01])/);if(m&&location.hostname==="ieuieu032.github.io")addEventListener("DOMContentLoaded",function(){var d=document.createElement("div");d.textContent=m[1]==="1"?"このブラウザをアクセス集計から外しました":"このブラウザをアクセス集計に戻しました";d.style.cssText="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#333;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;z-index:99";document.body.appendChild(d);setTimeout(function(){d.remove();},4000);});if(location.hostname!=="ieuieu032.github.io")off=true;window.__noga=off;if(off)window["ga-disable-G-GP7458ZQ5R"]=true;})();</script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-GP7458ZQ5R"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","G-GP7458ZQ5R");</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,7 +34,14 @@
     send("view_layout",{lv:String(S.lv),variant:[S.nf?"通常":"イベント",S.nf?"":"枠"+(S.ev||8),S.rbv||"",S.alt?"alt":"",S.alt2?"alt2":"",S.dl?"デイリー":"",S.ms?"時々切り替え":""].filter(Boolean).join("・"),mode:S.cx?"custom":"recommended",lang:document.documentElement.lang});}
   const v=document.getElementById("view"); if(v){new MutationObserver(onView).observe(v,{childList:true}); onView();}
   document.addEventListener("click",e=>{const t=e.target; if(!t.closest) return; const S=st()||{};
-    if(t.closest("#cx-go")) send("custom_calc",{lv:String(S.lv)});
+    if(t.closest("#cx-go")){ let c={}; try{c=cxCond()||{};}catch(_){}   // 12/3 ユーザー: 選ばれた条件も見られるように
+      const sw=!c.sw?"切り替えない":c.ms&&c.msOwn?"使い切りOKのサブだけ":c.ms?"時々切り替える":"こまめに切り替える";
+      const rb=Object.values(c.rb||{}).reduce((a,b)=>a+(+b||0),0)+(+c.prb||0);
+      let ex=0; try{ex=CXLONG()?1:0;}catch(_){}
+      send("custom_calc",{lv:String(S.lv),slots:String(c.slots||0),switch:sw,prismana:String(rb),fixed:c.occ?String(c.occ):"全部入り",must_n:String((c.must||[]).filter(Boolean).length),exact:String(ex),human:String(c.human||0),fac_lv:(Object.keys(c.fl||{}).length||Object.keys(c.dev||{}).length)?"変えている":"全部最大"}); }
+    else if(t.closest("#cxp-go")){ let m="lv"; try{m=cxpMode();}catch(_){} send("plan_order",{lv:String(S.lv),priority:m==="coin"?"コイン":"木材・鉱砂"}); }
+    else if(t.closest("[data-cxpshow]")) send("plan_show_layout",{lv:String(S.lv)});
+    else if(t.closest("#cx-flprev")) send("fac_prev_level",{lv:String(S.lv)});
     else if(t.closest("#tm-view [data-xg]")) send("team_exclude",{lv:String(S.lv)});});
   document.addEventListener("change",e=>{const t=e.target; if(t.id==="lang-sel") send("language",{lang:t.value}); else if(t.id==="sp-toggle") send("team_prismana",{on:t.checked?"1":"0"});});
 })();
