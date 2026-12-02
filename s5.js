@@ -266,7 +266,8 @@ function fixedSpec(row){
 function fixedLists(row){
   const sp=fixedSpec(row); if(!sp) return null; if(sp.any) return {any:sp.any};
   const RBF=/虹色/.test(row.req||'');   // 11/4 虹色フォームの枠は能力Lv4の虹色だけ
-  const ok=a=>RBF?((a.ab[sp.ab]||0)>=4 && (!sp.names||sp.names.includes(a.name)) && a.form==='虹色' && (a.no!=='S'||!!sp.names)):((a.ab[sp.ab]||0)>=sp.L && (!sp.names||sp.names.includes(a.name)) && (state.sp||(sp.rbok&&(a.ab[sp.ab]||0)>=4)||a.form!=='虹色') && (a.no!=='S'||sp.lamp||state.sp));
+  const RBONLY=!DATA.animo.some(a=>a.form!=='虹色'&&(a.ab[sp.ab]||0)>=sp.L&&(!sp.names||sp.names.includes(a.name)));   // 12/2 虹色しか置けないときだけ虹色を例に出す
+  const ok=a=>RBF?((a.ab[sp.ab]||0)>=4 && (!sp.names||sp.names.includes(a.name)) && a.form==='虹色' && (a.no!=='S'||!!sp.names)):((a.ab[sp.ab]||0)>=sp.L && (!sp.names||sp.names.includes(a.name)) && ((state.sp&&RBONLY)||(sp.rbok&&/Lv4/.test(row.req||'')&&(a.ab[sp.ab]||0)>=4)||a.form!=='虹色') && (a.no!=='S'||sp.lamp||state.sp));
   const byLv={};
   const bySp={};
   const EXA=DATA.animo.filter(a=>ok(a)&&!state.excl.sp[a.name]&&!(a.form==='虹色'&&state.rbm==='own'&&!(+state.rbown[a.name]>0))); for(const a of (EXA.length?EXA:DATA.animo.filter(ok))){ const L=a.ab[sp.ab]; (bySp[a.name+'|'+L]=bySp[a.name+'|'+L]||[]).push(a); }
