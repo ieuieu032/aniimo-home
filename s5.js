@@ -302,12 +302,35 @@ function rbRemain(lv,o){
     return ents.map(e=>({names:e.names, rem:Math.max(0,e.own-e.used), used:e.used}));
   }catch(e){ return null; }
 }
+// 12/2 ユーザー: 固定枠に置く虹色フォームを、選んだ数から先に割り当てる
+let RBOWN2=null, RBUSE=null;
+function rbKey(X){ return JSON.stringify([state.lv,X.fixed.map(r=>[r.fac,r.req,r.n]),state.rbown,state.excl.sp,state.sp,state.rbm]); }
+function rbFixRows(X){ return X.fixed.map((r,i)=>{ const sp=fixedSpec(r); if(!sp||sp.any) return null; const RBF=/虹色/.test(r.req||''); if(!RBF&&!sp.rbok) return null;
+    const c=[...new Set(DATA.animo.filter(a=>a.form==='虹色'&&(a.ab[sp.ab]||0)>=4&&(!sp.names||sp.names.includes(a.name))&&(RBF?(a.no!=='S'||!!sp.names):(a.no!=='S'||state.sp))&&!state.excl.sp[a.name]).map(a=>a.name))];
+    return {i,n:+r.n||0,c,RBF}; }).filter(Boolean); }
+function rbFixAlloc(X,use){ if(!(state.sp&&state.rbm==='own')) return null;
+  const rows=rbFixRows(X); if(!rows.length) return null;
+  const own={}; for(const [k,v] of Object.entries(state.rbown)) if(!state.excl.sp[k]&&+v>0) own[k]=+v;
+  const gs=buildGroups(DATA.animo,{special:true}).filter(g=>g.special), gOf={}; gs.forEach(g=>g.species.forEach(x=>gOf[x]=g));
+  const slack={}; gs.forEach(g=>{ slack[g.key]=g.species.reduce((t,x)=>t+(own[x]||0),0)-((use&&use[g.key])||0); });
+  const sc=x=>gOf[x]?slack[gOf[x].key]:1e9;   // 固定されない枠で使われていない(余っている)種類から固定枠へ
+  const out={};
+  for(const r of rows.slice().sort((a,b)=>a.c.length-b.c.length)){ let n=r.n; const al={};
+    while(n>0){ const cs=r.c.filter(x=>(own[x]||0)>0); if(!cs.length) break; cs.sort((a,b)=>sc(b)-sc(a)||own[b]-own[a]||a.localeCompare(b)); const x=cs[0]; own[x]--; if(gOf[x]) slack[gOf[x].key]--; al[x]=(al[x]||0)+1; n--; }
+    out[r.i]={al:Object.entries(al),short:n,RBF:r.RBF}; }
+  return {rows:out,own};
+}
+function rbFixBody(ra,fl,r){ const L=[];
+  if(ra.al.length) L.push(`<div class="lvline rbal"><span class="lvtag">Lv.4</span>${ra.al.map(([x,k])=>NMA(x+'(虹色)')+(+r.n>1?'×'+k:'')).join('、')}</div>`);
+  if(ra.short>0){ if(ra.RBF) L.push(`<span class="status err" style="display:block">選んだ虹色フォームでは${ra.short}体足りません</span>`);
+    else fl.levels.filter(([lv])=>lv<4).forEach(([lv,names])=>L.push(`<div class="lvline"><span class="lvtag">Lv.${lv}</span>${ra.al.length?`<span class="foot">残り${ra.short}体</span> `:''}${names.map(NMA).join('、')}</div>`)); }
+  return L.join(''); }
 function groupCaps(groups){
   const caps={};
   for(const g of groups){
     let c=state.excl.g[g.key]; if(c===undefined) c=6;
     if(g.species.every(s=>state.excl.sp[s])) c=0;
-    if(g.special&&state.rbm==='own') c=Math.min(c,g.species.reduce((t,s)=>t+(state.excl.sp[s]?0:(+state.rbown[s]||0)),0));
+    if(g.special&&state.rbm==='own') c=Math.min(c,g.species.reduce((t,s)=>t+(state.excl.sp[s]?0:(+(RBOWN2||state.rbown)[s]||0)),0));   // 12/2 固定枠に割り当てた分を引いた数
     if(g.special&&CXRBREM){ const es=CXRBREM.filter(e=>e.names.some(n=>g.species.includes(n))); if(es.length&&g.species.every(sp=>es.some(e=>e.names.includes(sp)))) c=Math.min(c,es.reduce((t,e)=>t+e.rem,0)); }
     caps[g.key]=c;
   }
@@ -318,7 +341,10 @@ function solveNow(){
   const o=CUSTOM||opts()[state.k]||opts()[0];
   const groups=buildGroups(DATA.animo,{special:state.sp});
   const t0=performance.now();
-  lastResult=solveTeam(DATA.faccount[state.lv],o,groups,groupCaps(groups),HIGHS,state.sp,!state.nomatch,(state.sp&&state.spmax!=null)?state.spmax:null);
+  const run=()=>solveTeam(DATA.faccount[state.lv],o,groups,groupCaps(groups),HIGHS,state.sp,!state.nomatch,(state.sp&&state.spmax!=null)?state.spmax:null);
+  RBOWN2=null; let R=run(); const K=rbKey(o);   // 12/2 1回目: 固定されない枠でどの虹色が使われるかを見る → 固定枠に割り当てて、残りの数で解き直す
+  if(state.sp&&state.rbm==='own'&&rbFixRows(o).length){ const use={}; if(R.ok) R.team.forEach(t=>{ if(t.g.special) use[t.g.key]=(use[t.g.key]||0)+t.n; }); RBUSE={key:K,use}; RBOWN2=rbFixAlloc(o,use).own; R=run(); } else RBUSE={key:K,use:null};
+  lastResult=R;
   lastResult.ms=Math.round(performance.now()-t0);
   render();
 }
@@ -335,13 +361,15 @@ function render(){
   const rmTxt=DLm?"デイリー納品の素材を全部作る":state.k===0?"得になる施設を全部使う":"抜く:"+O.slice(1,state.k+1).map(x=>x.removed).map(NM).join("、");
   // fixed
   const fixedRec=new Set();
-  const fx=X.fixed.map(r=>{
+  const RBA=rbFixAlloc(X,(RBUSE&&RBUSE.key===rbKey(X))?RBUSE.use:null);   // 12/2
+  const fx=X.fixed.map((r,ri)=>{
     const fl=fixedLists(r); let body='';
     if(!fl) body='';
     else if(fl.any) body=`<span class="sub">${esc(fl.any)}</span>`;
     else if(!fl.levels.length) body=`<span class="status err" style="display:block">置けるアニモがいません</span>`;
     else { const spc=fixedSpec(r); if(spc&&spc.names) spc.names.forEach(n=>fixedRec.add(n));
       body=fl.levels.map(([L,names])=>`<div class="lvline"><span class="lvtag">Lv.${L}</span>${names.map(NMA).join('、')}</div>`).join(''); }
+    if(RBA&&RBA.rows[ri]&&fl&&!fl.any) body=rbFixBody(RBA.rows[ri],fl,r);
     return `<div class="row"><div class="p"><span style="color:var(--muted);font-weight:500;font-size:.85em">${NML(r.fac)}</span><br>${esc(r.req)}</div><div class="n">${r.n}</div><div class="to">${body}</div></div>`;
   }).join("");
   const nf=X.fixed.reduce((a,r)=>a+r.n,0);
@@ -428,7 +456,7 @@ function RBOWNUI(){
   const cnt=k=>by[k].reduce((t,n)=>t+(+state.rbown[n]||0),0);
   const tabh=`<div class="rbo-tabs" role="tablist">${tabs.map(k=>`<button type="button" role="tab" class="rbo-tab" data-rbtab="${esc(k)}" aria-selected="${!q&&k===RBTAB}"><span>${esc(k)}</span>${cnt(k)?` <b class="rbo-n">${cnt(k)}</b>`:""}</button>`).join("")}</div>`;
   const panels=tabs.map(k=>`<div class="rbo-grp" role="tabpanel" data-rbpanel="${esc(k)}"${q||k!==RBTAB?" hidden":""}>${by[k].map(n=>row(n,false)).join("")}</div>`).join("")+`<div class="rbo-grp" data-rbpanel="__q"${q?"":" hidden"}>${all.map(n=>row(n,!q||!RBNZ(n).includes(q))).join("")}</div>`;
-  return radio+`<div class="rbo"><p class="foot" style="margin:0 0 6px"><span>固定されない枠に使う虹色フォームを、持っている数だけ選びます(固定枠は配置の条件で決まります)。選んでいない虹色フォームは使いません。</span> <b><span>選んだ数</span> <span>${tot}体</span></b>${tot?` <button type="button" class="rbo-clr" id="rb-clear">選択をすべて解除</button>`:""}</p><input type="search" id="rb-find" class="rbo-find" placeholder="名前で探す" value="${esc(RBQ)}" aria-label="名前で探す">${tabh}<div class="rbo-list">${panels}</div></div>`;
+  return radio+`<div class="rbo"><p class="foot" style="margin:0 0 6px"><span>持っている虹色フォームを、持っている数だけ選びます。固定枠に置く分もこの中から先に割り当て、残りを固定されない枠で使います。選んでいない虹色フォームは使いません。</span> <b><span>選んだ数</span> <span>${tot}体</span></b>${tot?` <button type="button" class="rbo-clr" id="rb-clear">選択をすべて解除</button>`:""}</p><input type="search" id="rb-find" class="rbo-find" placeholder="名前で探す" value="${esc(RBQ)}" aria-label="名前で探す">${tabh}<div class="rbo-list">${panels}</div></div>`;
 }
 // 早見表の #view が描き直されたら(配置が変わったら)計算し直す。同じ配置なら前の結果を入れ直す
 // 11/23 ユーザー: 新エリア(シオサイ群島)のアニモを一括で外したい。図鑑番号W〜(シーズン限定は別扱いなので入れない、ユーザー判断)
