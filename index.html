@@ -12,17 +12,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=4198b59780">
+<link rel="stylesheet" href="style.css?v=ca2a9d8535">
 <style>body{background:#F1F5F0}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body{background:#131A16}}:root[data-theme="dark"] body{background:#131A16}</style>
 </head>
 <body>
-<script src="p0.js?v=4198b59780"></script>
-<script src="s1.js?v=4198b59780"></script>
-<script src="s2.js?v=4198b59780"></script>
-<script src="s3.js?v=4198b59780"></script>
-<script src="s4.js?v=4198b59780"></script>
-<script src="s5.js?v=4198b59780"></script>
-<script src="s6.js?v=4198b59780"></script>
+<script src="p0.js?v=ca2a9d8535"></script>
+<script src="s1.js?v=ca2a9d8535"></script>
+<script src="s2.js?v=ca2a9d8535"></script>
+<script src="s3.js?v=ca2a9d8535"></script>
+<script src="s4.js?v=ca2a9d8535"></script>
+<script src="s5.js?v=ca2a9d8535"></script>
+<script src="s6.js?v=ca2a9d8535"></script>
 <script>
 // GA のイベント: 見ている配置(Lv・切り替え)、言語、自分の条件で計算、アニモ編成の操作
 (function(){
@@ -38,7 +38,8 @@
       const sw=!c.sw?"切り替えない":c.ms&&c.msOwn?"使い切りOKのサブだけ":c.ms?"時々切り替える":"こまめに切り替える";
       const rb=Object.values(c.rb||{}).reduce((a,b)=>a+(+b||0),0)+(+c.prb||0);
       let ex=0; try{ex=CXLONG()?1:0;}catch(_){}
-      send("custom_calc",{lv:String(S.lv),slots:String(c.slots||0),switch:sw,prismana:String(rb),fixed:c.occ?String(c.occ):"全部入り",must_n:String((c.must||[]).filter(Boolean).length),exact:String(ex),human:String(c.human||0),fac_lv:(Object.keys(c.fl||{}).length||Object.keys(c.dev||{}).length)?"変えている":"全部最大"}); }
+      let ev=""; try{ev=cxEv(c).join("/");}catch(_){}
+      send("custom_calc",{lv:String(S.lv),slots:String(c.slots||0),event_split:ev,switch:sw,prismana:String(rb),fixed:c.occ?String(c.occ):"全部入り",must_n:String((c.must||[]).filter(Boolean).length),exact:String(ex),human:String(c.human||0),fac_lv:(Object.keys(c.fl||{}).length||Object.keys(c.dev||{}).length)?"変えている":"全部最大"}); }
     else if(t.closest("#cxp-go")){ let m="lv"; try{m=cxpMode();}catch(_){} send("plan_order",{lv:String(S.lv),priority:m==="coin"?"コイン":"木材・鉱砂"}); }
     else if(t.closest("[data-cxpshow]")) send("plan_show_layout",{lv:String(S.lv)});
     else if(t.closest("#cx-flprev")) send("fac_prev_level",{lv:String(S.lv)});

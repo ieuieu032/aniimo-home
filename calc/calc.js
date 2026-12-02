@@ -39,6 +39,9 @@ function apply(T, cond, allow) {
     }
   }
   if (cond.slots !== undefined) par('slots', cond.slots);
+  // 12/3 ユーザー: イベント作物2種類をそれぞれの枠数で(なければ半分ずつ)
+  if (cond.evA !== undefined && cond.evB !== undefined && T.params.slots && T.params.slots.d) for (const r of new Set(T.params.slots.d.filter(e => e[0] === 'r' && e[3] === 0.5).map(e => e[1]))) {
+    const nm = T.rows[r][0].map(t => T.vars[t[0]][0]).join(','); const v = nm.includes(':大根:') ? +cond.evA : nm.includes(':椒:') ? +cond.evB : null; if (v !== null) { R[r][1] = v; R[r][2] = v; } }
   if (cond.pole_w !== undefined) par('pole_w', cond.pole_w);
   const fl = cond.fl || null, nOf = (f, k) => (fl[f] || []).filter(l => l >= (k || 1)).length;
   const cnt = {};   // 施設Lvの条件から決まる台数
