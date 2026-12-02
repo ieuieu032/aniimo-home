@@ -245,7 +245,7 @@ function rbKey(nm) {   // 虹色の変数名 → 施設の印
   if (nm.startsWith('わたぐも')) return 'wata'; if (nm.startsWith('風車')) return 'windmill'; return 'other';
 }
 function fmt(x) { return Number.isInteger(x) ? String(x) : x.toPrecision(12).replace(/\.?0+(e|$)/, '$1'); }
-function toLP(M, obj, extra) {
+function toLP(M, obj, extra, relax) {   // 12/2 relax: 整数の条件を外す(買う順番の見積もり用)
   const t = (c, i) => (c >= 0 ? '+ ' : '- ') + fmt(Math.abs(c)) + ' x' + i;
   const L = ['Maximize', ' obj: ' + (obj.map((c, i) => c ? t(c, i) : '').filter(Boolean).join(' ') || '0 x0'), 'Subject To'];
   let n = 0;
@@ -258,7 +258,7 @@ function toLP(M, obj, extra) {
   L.push('Bounds');
   M.V.forEach((v, i) => { L.push(v[2] < Infinity ? ` ${fmt(v[1])} <= x${i} <= ${fmt(v[2])}` : ` x${i} >= ${fmt(v[1])}`); });
   const gi = M.V.map((v, i) => v[3] ? 'x' + i : null).filter(Boolean);
-  if (gi.length) { L.push('General'); for (let i = 0; i < gi.length; i += 20) L.push(' ' + gi.slice(i, i + 20).join(' ')); }
+  if (gi.length && !relax) { L.push('General'); for (let i = 0; i < gi.length; i += 20) L.push(' ' + gi.slice(i, i + 20).join(' ')); }
   L.push('End'); return L.join('\n');
 }
 function solveOnce(T, H, cond, allow, mode, ptMin, coinMin) {
@@ -283,7 +283,7 @@ function solveOnce(T, H, cond, allow, mode, ptMin, coinMin) {
   if (ptMin !== null && ptMin !== undefined && Object.keys(T.pts).length) extra.push([Object.entries(T.pts).map(([i, c]) => [+i, c]), ptMin, Infinity]);
   if (coinMin !== undefined && coinMin !== null) extra.push([Object.entries(T.coin).map(([i, c]) => [+i, c]), coinMin, Infinity]);
   // 12/1 ユーザー: 「計算時間の上限を伸ばす」にチェックがあれば上限なし(正確に最大まで)
-  const r = H.solve(toLP(M, obj, extra), cond.noLimit ? { mip_rel_gap: 1e-7 } : { mip_rel_gap: 1e-7, time_limit: 60 });
+  const r = H.solve(toLP(M, obj, extra, cond.relax), cond.noLimit ? { mip_rel_gap: 1e-7 } : { mip_rel_gap: cond.gap || 1e-7, time_limit: cond.tlim || 60 });   // 12/2 gap・tlim: 買う順番の見積もり用
   if (r.Status === 'Time limit reached') TL = true;
   if (r.Status !== 'Optimal' && r.Status !== 'Time limit reached') return null;
   const x = new Float64Array(M.V.length);

@@ -239,7 +239,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=b3e4231627"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=1724cf6023"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
@@ -550,7 +550,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=b3e4231627")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=1724cf6023")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -568,14 +568,14 @@ async function cxpRun(){
   const n=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
   if(!cxpPool(n)){ CXP.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
   CXP.busy=true; CXP.res=null; CXP.msg=""; CXP.t0=Date.now(); CXP.ph="delta"; CXP.done=0; CXP.total=0; clearInterval(CXP.tm); CXP.tm=setInterval(cxpTick,1000); render();
-  const mk=St=>{ const c2=cxpApply(JSON.parse(JSON.stringify(c)),m,St); const cond=cxMakeCond(c2); cond.noLimit=false; return cond; };
+  const mk=St=>{ const c2=cxpApply(JSON.parse(JSON.stringify(c)),m,St); const cond=cxMakeCond(c2); cond.noLimit=false; cond.relax=true; /* 12/2 ユーザー「時間かかりすぎ」: 整数の条件を外して解く(1回0.1秒ほど。コインは1割ほど多めに出るが、順番はほぼ同じ) */ return cond; };
   const myId=CXP.id;
   try{
     const r=await AniimoPlan.run({S,MAX,P:CXPRICE,coin0:coin,need:mode==="coin"?{w:0,o:0,c:0}:{w:g[0],o:g[1],c:g[2]},have:{w:0,o:0},mandatory:(m.fl||[]).map(a=>a[0]),allMax:mode==="coin",maxMs:6000,
       evalRates:async(sts,ph)=>{ if(ph==="check"){ CXP.ph="plan"; cxpTick(); await new Promise(z=>setTimeout(z,30)); } return cxpEval(lv,sts.map(mk),ph); }});
     if(!r) throw new Error("none");
     CXP.res={lv, base:JSON.stringify(S), coin, mode, r}; CXP.msg="";
-  }catch(e){ if(CXP.busy) CXP.msg="調べられませんでした(今の施設の状態では配置が組めないか、計算の部品を読み込めません)。"; }
+  }catch(e){ CXP.err=String(e&&e.message||e); if(CXP.busy) CXP.msg="調べられませんでした(今の施設の状態では配置が組めないか、計算の部品を読み込めません)。"; }
   cxpKill(); CXP.busy=false; clearInterval(CXP.tm); render(); }
 function cxpWhen(t,all){ const h=t/60; if(all){ if(!(t>0.5)) return `<span class="cxpnow">全部今すぐ買える</span>`; return h<48?`<span>全部買えるのは約${Math.max(1,Math.round(h))}時間後</span>`:`<span>全部買えるのは約${Math.round(h/24)}日後</span>`; }
   if(!(t>0.5)) return `<span class="cxpnow">今すぐ買える</span>`; return h<48?`<span>約${Math.max(1,Math.round(h))}時間後</span>`:`<span>約${Math.round(h/24)}日後</span>`; }   // 12/2 まとめた行は最後の1つが買える時
@@ -609,7 +609,7 @@ document.getElementById("view").addEventListener("input",e=>{ if(e.target.id!=="
 
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond();
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=b3e4231627"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=1724cf6023"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
