@@ -320,6 +320,7 @@ function cxMoreUI(c,m){ const fl=m.fl||[]; if(!fl.length&&!m.sp.length&&!(m.tp||
     return `<div class="cxfl"><span class="cxfln"><span>${esc(a[0])}</span> <span class="foot">(<span>全部で${a[2]}</span>)</span>${Object.keys(cc).length?"":MXT}</span><span class="cxflv"><span class="cxflc">Lv.${a[3]} <span class="cxflauto" role="status" aria-label="自動" title="自動">${rest}</span></span>${Array.from({length:a[3]-1},(_,i)=>a[3]-1-i).filter(l=>l>=a[3]-2||cxFlMoreOpen(a,cc)).map(l=>`<label class="cxflc">Lv.${l} ${sel(l)}</label>`).join("")}<label class="cxflc"><span>未購入</span> ${sel(0)}</label>${a[3]>3&&!Object.keys(cc).some(l=>+l>0&&+l<a[3]-2&&cc[l]>0)?`<button type="button" class="cxflmore" data-cxflmore="${esc(a[0])}">${cxFlMoreOpen(a,cc)?"閉じる":"さらに表示"}</button>`:""}</span></div>`; };
   let h=`<details class="cxmore"${CX.openMore?" open":""}><summary><span>その他の条件</span> <span class="foot">(<span>施設のLv・環境設備など</span>)</span>${cxMoreChanged(c)?` <span class="tag swr">変更あり</span>`:` <span class="tag mx">すべて最大</span>`}</summary>`;
   if(fl.length){ h+=`<fieldset class="cxset"><legend>施設のLv</legend><p class="foot" style="margin:0 0 6px">ホームコインが足りず、まだ買っていない施設やLvを上げていない施設があるときに選びます。${IBH(`<span class="ibp">畑・森・鉱山はLvごとの数で、一番高いLvの数は、ほかのLvと「未購入」を選んだ残りが自動で入ります。ほかの施設は1台ずつのLvです。</span>`)}</p>`;
+    h+=`<div class="cxflbtns">${CXMETA[String(+state.lv-1)]?`<button type="button" class="cxbtn2" id="cx-flprev">前のLv(Lv.${+state.lv-1})の最大にする</button>`:""}<button type="button" class="cxbtn2" id="cx-flmax">全部最大にする</button></div>`;   // 12/3 ユーザー
     h+=`<p class="cxflh">生産施設</p>`+fl.filter(a=>a[4]==="p").map(row).join("");
     if(m.poleFl) h+=`<div class="cxfl"><span class="cxfln">パチパチ発電ポール${cxPoleU(c,m).every(l=>l===m.poleMax)?MXT:""}</span><span class="cxflv">${cxPoleU(c,m).map((l,i)=>`<select data-cxflu="発電ポール" data-i="${i}" aria-label="パチパチ発電ポール">${opt(m.poleMax,l)}</select>`).join("")}</span></div>`;
     h+=`<p class="cxflh">加工施設</p>`+fl.filter(a=>a[4]==="k").map(row).join("")+`</fieldset>`; }
@@ -614,6 +615,15 @@ document.getElementById("view").addEventListener("click",e=>{
 });
 document.getElementById("view").addEventListener("change",e=>{ if(e.target.id!=="cxp-mode") return; CXP.mode=e.target.value; try{ localStorage.setItem("aniimo-cxpmode",e.target.value); }catch(_){} });
 document.getElementById("view").addEventListener("input",e=>{ if(e.target.id!=="cxp-coin") return; const v=e.target.value.replace(/[^0-9]/g,""); CXP.coin=v; try{ localStorage.setItem("aniimo-cxpcoin",v); }catch(_){} });
+
+// 12/3 ユーザー: 施設のLvを前のLvの最大に(Lvが上がった直後の状態)
+function cxFlPrev(){ const m=CXMETA[state.lv], P=CXMETA[String(+state.lv-1)]; if(!P) return; const S={};
+  for(const a of m.fl||[]){ const pa=(P.fl||[]).find(x=>x[0]===a[0]); const np=pa?pa[2]:0, Mp=pa?Math.min(pa[3],a[3]):0; S[a[0]]=Array.from({length:a[2]},(_,i)=>i<np?Mp:0); }
+  for(const [k,nm,n] of m.dev||[]){ const pd=(P.dev||[]).find(x=>x[0]===k); const np=pd?pd[2]:0; S[nm]=Array.from({length:n},(_,i)=>i<np?1:0); }
+  if(m.poleFl&&m.poleN){ const np=P.poleN||0, Mp=Math.min(P.poleMax||0,m.poleMax); S["発電ポール"]=Array.from({length:m.poleN},(_,i)=>i<np?Mp:0); }
+  cxpApply(cxCond(),m,S); }
+function cxFlMaxAll(){ const c=cxCond(); c.fl={}; c.dev={}; }   // 「その他の条件を最初に戻す」と同じ形(施設のLvだけ)
+document.getElementById("view").addEventListener("click",e=>{ if(e.target.id==="cx-flprev"){ cxFlPrev(); render(); } else if(e.target.id==="cx-flmax"){ cxFlMaxAll(); render(); } });
 
 function cxDone(){ return !!(CX.res&&CX.res.final&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/3 同じ条件の結果が出ている
 function cxRun(){
