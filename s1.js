@@ -593,9 +593,17 @@ function cxpUI(c,m){
     if(cur!==R.base&&!onStep) h+=`<p class="foot cxwarn">施設のLvを変えたので、下の順番は変える前の状態から調べたものです。</p>`;
     if(cur!==R.base) h+=`<button type="button" class="cxbtn2 cxpshow" data-cxpshow="-1">施設のLvを調べたときの状態に戻す</button>`;
     if(!r.steps.length) h+=`<p class="foot">今の状態から買っても、Lvアップは早くなりません。</p>`;
-    else { let k=0; const when=r.exact?r.exact.when:null;
-      h+=`<ol class="cxpl">${r.steps.map((st,i)=>{ const t=when?when[k+st.n-1]:null; k+=st.n; const on=cur===JSON.stringify(r.states[i]);
-        return `<li${on?' class="on"':""}><div class="cxpa">${cxpAct(st.f,st.parts)}${st.must?` <span class="tag cxpmust">納品用</span>`:""}</div><div class="cxpb"><span>${st.cost.toLocaleString()}コイン</span><span>・</span>${t===null?"":cxpWhen(t,st.n>1)}</div><button type="button" class="cxbtn2 cxpshow" data-cxpshow="${i}">${on?"この時点の配置(表示中)":"この時点の配置を見る"}</button></li>`; }).join("")}</ol>`;
+    else { const when=r.exact?r.exact.when:null; let k=0; const tl=r.steps.map(st=>{ const t=when?when[k+st.n-1]:null; k+=st.n; return t; });
+      // 12/2 ユーザー: 今のコインで買えるものはまとめて1つに(この中の順番は関係ないので、施設ごとに合わせる)
+      let nNow=0; while(nNow<r.steps.length&&tl[nNow]!==null&&!(tl[nNow]>0.5)) nNow++;
+      const row=(i,body,cost,whenH,pre)=>{ const on=cur===JSON.stringify(r.states[i]); return `<li${on?' class="on"':""}>${body}<div class="cxpb">${pre||""}<span>${cost.toLocaleString()}コイン</span>${whenH?`<span>・</span>${whenH}`:""}</div><button type="button" class="cxbtn2 cxpshow" data-cxpshow="${i}">${on?"この時点の配置(表示中)":"この時点の配置を見る"}</button></li>`; };
+      let li="";
+      if(nNow>1){ const by=new Map(); let cost=0;
+        for(const st of r.steps.slice(0,nNow)){ cost+=st.cost; const o=by.get(st.f)||{parts:{},must:true}; for(const pt of st.parts) o.parts[pt.L]=(o.parts[pt.L]||0)+pt.n; o.must=o.must&&st.must; by.set(st.f,o); }
+        const body=`<div class="cxpa"><b class="cxpnow">今すぐ買えるもの</b></div><ul class="cxpnowl">${[...by].map(([f,o])=>`<li>${cxpAct(f,Object.keys(o.parts).map(Number).sort((x,y)=>x-y).map(L=>({L,n:o.parts[L]})))}${o.must?` <span class="tag cxpmust">納品用</span>`:""}</li>`).join("")}</ul>`;
+        li+=row(nNow-1,body,cost,"",`<span>合計</span> `); }
+      r.steps.forEach((st,i)=>{ if(nNow>1&&i<nNow) return; li+=row(i,`<div class="cxpa">${cxpAct(st.f,st.parts)}${st.must?` <span class="tag cxpmust">納品用</span>`:""}</div>`,st.cost,tl[i]===null?"":cxpWhen(tl[i],st.n>1)); });
+      h+=`<ol class="cxpl">${li}</ol>`;
       h+=`<p class="foot">買うたびに一番よい配置が変わります。「この時点の配置を見る」を押すと、「その他の条件」の施設のLvをその時点に変えて配置を計算します。「〜後」は今の所持コインからの目安です。</p><p class="foot cxwarn">押すと、今出ている配置の結果は消えます(この順番の一覧は残ります)。今の結果を残したいときは、先に「この結果を保存して、あとで見比べる」で保存してください。</p>`; }
     if(r.rest&&r.rest.length){ h+=`<details class="cxprest"><summary>急がなくていいもの(Lvアップは早くならない・1日に増えるコインが値段のわりに多い順)</summary><ul>${r.rest.slice(0,12).map(x=>`<li>${cxpAct(x.f,[{L:x.L,n:1}])}${x.n>1?`<span>(×${x.n}まで)</span>`:""}<span>・</span><span>${x.price.toLocaleString()}コイン</span><span>・</span><span>1日 約+${Math.round(x.day).toLocaleString()}コイン</span></li>`).join("")}</ul></details>`; } }
   return h+`</fieldset>`; }
