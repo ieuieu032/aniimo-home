@@ -239,7 +239,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=1c2b360383"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=b3e4231627"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
@@ -344,7 +344,7 @@ function cxPanel(){
   if(m.ev) h+=`<div class="cxrow"><span><label for="cx-slots">イベント作物の枠数</label>${IBH(`<span class="ibp">マジックカボチャ・追憶ランプの実を植える枠の合計です(2種類を半分ずつ)。8枠なら、デイリーで獲得できるイベント通貨で種代をまかなえます。</span>`)}</span> <select id="cx-slots">${Array.from({length:Math.floor(m.slotsMax/2)+1},(_,i)=>i*2).concat(m.slotsMax%2?[m.slotsMax]:[]).map(n=>`<option value="${n}"${c.slots===n?" selected":""}>${n?n+"枠":"なし(通常)"}</option>`).join("")}</select></div>`;
   if(m.rb.length||(m.poleMax>=5&&m.poleFl)) h+=`<fieldset class="cxset"><legend>持っている虹色フォームのアニモ${IBH(`<span class="ibp">虹色フォームは、ホーム能力がLv4のアニモです。施設に置くと、Lv3のアニモより作業が速くなります。</span>`)}</legend><p class="foot" style="margin:0 0 6px">施設に置ける数だけ選べます。どの施設に置くかは計算で決めます。</p>${m.rb.map(a=>`<label class="cxrow cxrbrow"><span>${a[4].map(n=>`<span>${esc(CXDISP[n]||n)}</span>`).join("・")}${a[4].length>1?` <span class="foot">(合計)</span>`:""} <span class="foot">(${a[3].map(f=>`<span>${esc(f[0])}</span>${f[1]?`(<span>${esc(f[1])}</span>)`:""}`).join("・")})</span></span> <select data-cxrb="${esc(a[0])}">${Array.from({length:a[2]+1},(_,n)=>`<option value="${n}"${(+c.rb[a[0]]||0)===n?" selected":""}>${n?n+"体":"なし"}</option>`).join("")}</select></label>`).join("")}${m.poleMax>=5&&m.poleFl?`<label class="cxrow cxrbrow"><span><span>雷のホーム能力Lv4のアニモ</span> <span class="foot">(<span>パチパチ発電ポール</span>)</span></span> <select id="cx-prb">${Array.from({length:m.poleN+1},(_,n)=>`<option value="${n}"${(c.prb===undefined?0:+c.prb)===n?" selected":""}>${n?n+"体":"なし"}</option>`).join("")}</select></label><p class="foot" style="margin:0 0 6px">発電ポールLv.5は、雷のホーム能力Lv4のアニモなら100%、Lv3なら85%の電力です。</p>`:""}</fieldset>`;
   // 11/23 ユーザー: ポールLv.5 は雷Lv4(虹色)の体数で選ぶ(雷Lv3 なら1本 85%=1,275W)  11/25 ユーザー: Lv はその他の条件へ、雷Lv4 の体数は虹色の欄へ
-  h+=cxMoreUI(c,m);
+  h+=cxMoreUI(c,m); h+=cxpUI(c,m);
   if(m.proc.length||m.raw.length){ const dn=n=>CXDISP[n]||n, sel=c.must.filter(Boolean);
     h+=`<fieldset class="cxset"><legend>必ず含める品物(5つまで)${IBH(`<span class="ibp">デイリーの注文で使う品物など、必ず作りたいものを選びます。</span><span class="ibp">それぞれ6時間で10個(1日40個)以上残る配置にします。</span>`)}</legend>`;
     if(sel.length<CXMUSTN) h+=`<div class="cxfind"><input type="search" id="cx-find" placeholder="品物の名前で探す(例: いちご、せっけん)" autocomplete="off" enterkeyhint="search"><div id="cx-hits" class="cxhits"></div></div>`;   // 11/24 ユーザー: 品物を探すのが大変なので検索(表記ゆれも)
@@ -372,8 +372,8 @@ function CXLONG(){ if(CX.long===undefined){ try{ CX.long=localStorage.getItem("a
 const CXPH={"pts": "イベント作物をどれだけ植えられるか計算しています", "top": "コインが一番多くなる配置を探しています", "lexi": "コインを減らさずに施設を減らせるか確かめています", "final": "施設の数を決めて、コインが一番多くなる配置を計算し直しています", "ms": "時々切り替えるサブのレシピを足して計算しています"};
 function cxPhaseTxt(){ return CXPH[CX.phase]||"配置を計算しています"; }
 function cxPhaseUpd(){ const el=document.querySelector(".cxph"); if(el&&!CX.envchk) el.outerHTML=`<b class="cxph">${cxPhaseTxt()}</b>`; }   // 要素ごと差し替え(翻訳が効くように)
-function cxRun(){
-  const lv=state.lv, m=CXMETA[lv], c=cxCond(), key=cxKey();
+function cxMakeCond(c){   // 12/2 下の「買う順番」でも、施設のLvを変えた条件を作るので関数に
+  const lv=state.lv, m=CXMETA[lv]; c=c||cxCond();
   const cond={swMax:(c.sw&&+c.swMax)?+c.swMax:undefined, occMax:(c.occ!==undefined&&c.occ!=="")?+c.occ:undefined, slots:m.ev?c.slots:0, rb:{}, rbOwn:m.rb.map(a=>[+c.rb[a[0]]||0, a[1]]).filter(a=>a[0]>0), rbMinMine:0, noRecipe:[], noVarPrefix:[], sw:!!c.sw, ms:!c.sw&&!!c.ms, msOwn:!c.sw&&!!c.ms&&!!c.msOwn, human:cxHumSum(c), humN:Math.max(1,cxHums(c).filter(x=>x>0).length), humH:cxHums(c).filter(x=>x>0)};
   if(m.poleFl){ const on=cxPoleU(c,m).filter(l=>l>0), n5=on.filter(l=>l>=5).length, k=Math.min(c.prb===undefined?0:+c.prb, n5), W5=m.poleMax>=5?m.poleW:CXPOLEW[5];   // 11/25 ユーザー: 1本ずつのLv。Lv.5 は雷Lv4 の体数まで100%、残りは85%
     const W=on.filter(l=>l<5).reduce((s,l)=>s+CXPOLEW[l],0)+k*W5+(n5-k)*W5*0.85; cond.poleN=on.length; cond.poles=cxPoleU(c,m).slice(); cond.pole_w=on.length?W/on.length:m.poleW; cond.poleLv=on.length?Math.max(...on):m.poleMax; if(cond.poleLv>=5) cond.poleL4=k; }
@@ -384,7 +384,220 @@ function cxRun(){
   const ms=c.must.filter(Boolean); if(ms.length) cond.must=ms.map(it=>{const sum={}; for(const [k,d,mul,o] of cxTree(it,c.own[it]||{})) if(o) sum[k]=(sum[k]||0)+mul; return {item:it, perDay:40, owned:Object.entries(sum)};});
   if(cond.must) cond.resOff=[...new Set(cond.must.flatMap(x=>x.owned.map(o=>o[0])))];   // 11/24 ユーザー: 持っている材料は取り合いの余りを残さなくてよい
   for(const n of m.sp) if(!c.sp[n]){const k=CXSP[n]; if(k==="作") cond.noRecipe.push(n); else cond.noVarPrefix.push(k);}
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=1c2b360383"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  return cond; }
+// ===== 12/2 ユーザー: 施設を買う・Lvを上げる順番 =====
+// 12/2 ユーザー: 施設を買う・Lvを上げる順番(キャンパーLvアップが一番早くなる順)を調べる。
+//   ページ(自分の条件で計算)と node のテストで同じものを使う。計算(1分あたりのコイン・木材・鉱砂)は呼ぶ側が渡す evalRates でする。
+//   1) 今の状態と、各施設を1台だけ1Lv上げた状態・全部1Lv上げた状態・1台だけ最大まで上げた状態を計算して、上げたときの増え方を見積もる
+//   2) 見積もりで「買う順番」を組む(1つずつ、一番早くなる位置に差し込む。外す・動かすも試す)
+//   3) 組んだ順番を、区切りごとの状態で計算し直して時間を出す
+(function (G) {
+const EPS = 1e-9;
+function vsub(a, b) { return { c: a.c - b.c, w: a.w - b.w, o: a.o - b.o }; }
+function vadd(a, b) { return { c: a.c + b.c, w: a.w + b.w, o: a.o + b.o }; }
+function vmul(a, k) { return { c: a.c * k, w: a.w * k, o: a.o * k }; }
+const Z = { c: 0, w: 0, o: 0 };
+
+// S: { 施設名: [1台ずつのLv(0=未購入)] }、MAX: { 施設名: 最大Lv }、P: { 施設名: [Lv1の値段, Lv2へ上げる値段, …] }
+function groupsOf(S, MAX, P) {
+  const gs = [];
+  for (const [f, ls] of Object.entries(S)) {
+    const M = MAX[f]; if (!M || !P[f]) continue;
+    const cnt = {}; ls.forEach(l => { if (l < M) cnt[l] = (cnt[l] || 0) + 1; });
+    for (const [s, k] of Object.entries(cnt)) gs.push({ f, s: +s, k, M, id: f + '@' + s });
+  }
+  return gs;
+}
+// 1台だけ・全部を上げた状態
+function bump(S, f, s, to, n) { const T = JSON.parse(JSON.stringify(S)); let left = n; T[f] = T[f].map(l => (left > 0 && l === s) ? (left--, to) : l); return T; }
+
+async function run(o) {
+  // o: { S, MAX, P, coin0, need: {w,o,c}, have: {w,o}, evalRates(states) → [{c,w,o}|null], onProg(phase, done, total), maxVal }
+  const { S, MAX, P } = o, gs = groupsOf(S, MAX, P);
+  const jobs = [S]; const ix = {};
+  for (const g of gs) {
+    ix[g.id] = { a1: jobs.push(bump(S, g.f, g.s, g.s + 1, 1)) - 1 };
+    if (g.k > 1) ix[g.id].all = jobs.push(bump(S, g.f, g.s, g.s + 1, g.k)) - 1;
+    if (g.M > g.s + 1) ix[g.id].b1 = jobs.push(bump(S, g.f, g.s, g.M, 1)) - 1;
+  }
+  const R = await o.evalRates(jobs, 'delta');
+  if (!R || !R[0]) return null;
+  const r0 = R[0];
+  // 施設ごとの見積もり
+  for (const g of gs) {
+    const q = ix[g.id], A1 = R[q.a1] || r0;
+    g.d1 = vsub(A1, r0);
+    g.dall = q.all !== undefined ? vsub(R[q.all] || A1, r0) : g.d1;
+    g.dB = q.b1 !== undefined ? vsub(R[q.b1] || A1, r0) : g.d1;
+    // i 台目(1始まり)を s→s+1 に上げたときの増え方: 1台目 d1 から、全部上げたときの合計が dall になるように直線で減らす
+    const k = g.k, last = k > 1 ? vsub(vmul(g.dall, 2 / k), g.d1) : g.d1;
+    g.m = i => k > 1 ? vadd(g.d1, vmul(vsub(last, g.d1), (i - 1) / (k - 1))) : g.d1;
+    // s+1 から上(1Lvあたり): 1台目を最大まで上げた分から 1Lv目を引いて、残りのLvで割る
+    g.up = g.M > g.s + 1 ? vmul(vsub(g.dB, g.d1), 1 / (g.M - g.s - 1)) : Z;
+  }
+  const byId = Object.fromEntries(gs.map(g => [g.id, g]));
+  const price = (f, L) => (P[f] || [])[L] || Infinity;   // L→L+1 の値段 = P[f][L](L=0 は購入 = P[f][0])
+
+  // 1つの段階 = [グループid, 上げる前のLv]。順番どおりにたどって時間(分)を出す
+  function sim(plan, rates) {
+    const st = {}; for (const g of gs) st[g.id] = Array(g.k).fill(g.s);
+    let r = Object.assign({}, rates ? rates[0] : r0), t = 0, C = o.coin0, W = o.have.w, O = o.have.o;
+    const when = [];
+    for (let j = 0; j < plan.length; j++) {
+      const [id, L] = plan[j], g = byId[id], a = st[id];
+      const ci = a.indexOf(L); if (ci < 0 || L >= g.M) return { T: Infinity };
+      const p = price(g.f, L);
+      if (C < p) { if (r.c <= EPS) return { T: Infinity }; const dt = (p - C) / r.c; t += dt; C += r.c * dt; W += r.w * dt; O += r.o * dt; }
+      C -= p; when.push(t);
+      if (rates) r = Object.assign({}, rates[j + 1]);
+      else {
+        let d;
+        if (L === g.s) { const i = a.filter(x => x > g.s).length + 1; d = g.m(i); }
+        else { const i = a.indexOf(L) + 1, mi = g.m(i), f = {}; for (const c of ['c', 'w', 'o']) f[c] = Math.abs(g.d1[c]) > EPS ? Math.max(0, Math.min(1.5, mi[c] / g.d1[c])) : 1; d = { c: g.up.c * f.c, w: g.up.w * f.w, o: g.up.o * f.o }; }
+        r = vadd(r, d);
+      }
+      a[ci] = L + 1;
+    }
+    const left = (need, have, rate) => need <= have + EPS ? 0 : rate > EPS ? (need - have) / rate : Infinity;
+    const fin = Math.max(left(o.need.w, W, r.w), left(o.need.o, O, r.o), left(o.need.c, C, r.c));
+    return { T: t + fin, when, end: r, tBuy: t };
+  }
+  // 候補: グループごとに、s〜M-1 のLv
+  const cands = []; for (const g of gs) for (let L = g.s; L < g.M; L++) cands.push([g.id, L]);
+  // 12/2 ユーザー: 納品用に各施設1つはいずれ最大にする → その分は必ず買う(順番は計算で決める)
+  const must = []; for (const f of (o.mandatory || [])) { const ls = S[f]; if (!ls || !MAX[f]) continue; const h = Math.max(...ls); if (h >= MAX[f]) continue; for (let L = h; L < MAX[f]; L++) must.push([f + '@' + h, L]); }
+  const mustN = {}; for (const [id, L] of must) mustN[id + ':' + L] = (mustN[id + ':' + L] || 0) + 1;
+  const T0 = sim([]).T;
+  let plan = must.slice(), best = sim(plan).T;
+  if (!isFinite(best)) { plan = []; best = T0; }
+  const tryAll = () => {
+    let bT = best, bp = null;
+    for (const c of cands) for (let j = 0; j <= plan.length; j++) {
+      if (j > 0 && plan[j - 1][0] === c[0] && plan[j - 1][1] === c[1] && j < plan.length && plan[j][0] === c[0] && plan[j][1] === c[1]) continue;   // 同じものの間は同じ
+      const p = plan.slice(0, j).concat([c], plan.slice(j)); const T = sim(p).T;
+      if (T < bT - 1e-6) { bT = T; bp = p; }
+    }
+    return bp ? (plan = bp, best = bT, true) : false;
+  };
+  const tryRemove = () => { for (let j = 0; j < plan.length; j++) { const key = plan[j][0] + ':' + plan[j][1]; if (mustN[key] && plan.filter(u => u[0] + ':' + u[1] === key).length <= mustN[key]) continue; const p = plan.slice(0, j).concat(plan.slice(j + 1)); const T = sim(p).T; if (T < best - 1e-6) { plan = p; best = T; return true; } } return false; };
+  const tryMove = () => {
+    for (let j = 0; j < plan.length; j++) { const u = plan[j], rest = plan.slice(0, j).concat(plan.slice(j + 1));
+      for (let k = 0; k <= rest.length; k++) { if (k === j) continue; const p = rest.slice(0, k).concat([u], rest.slice(k)); const T = sim(p).T; if (T < best - 1e-6) { plan = p; best = T; return true; } } }
+    return false; };
+  const t0 = Date.now();
+  for (let it = 0; it < 400 && Date.now() - t0 < (o.maxMs || 8000); it++) {
+    if (tryAll()) continue; if (tryRemove()) continue; if (tryMove()) continue; break;
+  }
+  // 表示用にまとめる(続けて同じ施設・同じLvを上げるところ)
+  // 必ず買う分の印: 計画の中で、そのグループ・Lvの最後の mustN 個
+  const left = Object.assign({}, mustN), isMust = plan.map(() => false);
+  for (let j = plan.length - 1; j >= 0; j--) { const key = plan[j][0] + ':' + plan[j][1]; if (left[key] > 0) { left[key]--; isMust[j] = true; } }
+  const steps = []; plan.forEach(([id, L], j) => { const g = byId[id], last = steps[steps.length - 1];
+    if (last && last.f === g.f && last.L === L) { last.n++; last.cost += price(g.f, L); last.units.push([id, L]); last.must = last.must && isMust[j]; } else steps.push({ f: g.f, L, n: 1, cost: price(g.f, L), units: [[id, L]], must: isMust[j] }); });   // 納品用の印は、まとめた中が全部納品用のときだけ
+  // 区切りごとの状態を計算し直す(計算の回数を抑えるため、多いときは間引いて、その間は見積もりでつなぐ)
+  const states = []; { const st = JSON.parse(JSON.stringify(S)); const after = [];
+    for (const s of steps) { for (const [id, L] of s.units) { const g = byId[id]; const a = st[g.f]; const ci = a.indexOf(L); a[ci] = L + 1; } after.push(JSON.parse(JSON.stringify(st))); }
+    states.push(...after); }
+  const R2 = states.length ? await o.evalRates(states, 'check') : [];
+  // 区切りの計算結果で時間を出し直す(区切りの中の1台ずつは見積もりの割合で配る)
+  let exact = null;
+  if (R2 && R2.every(Boolean)) {
+    const rates = [r0]; let prev = r0, j = 0;
+    const est = []; { const e = []; let r = r0; const stt = {}; for (const g of gs) stt[g.id] = Array(g.k).fill(g.s);
+      // 見積もりの1台ずつの増え方を、区切りの中で計算結果に合わせて伸び縮みさせる
+      for (let si = 0; si < steps.length; si++) {
+        const ds = [];
+        for (const [id, L] of steps[si].units) { const g = byId[id], a = stt[id]; let d;
+          if (L === g.s) { const i = a.filter(x => x > g.s).length + 1; d = g.m(i); } else { d = g.up; }
+          a[a.indexOf(L)] = L + 1; ds.push(d); }
+        const tot = ds.reduce((x, y) => vadd(x, y), Z), real = vsub(R2[si], prev);
+        let acc = prev; ds.forEach((d, k) => { const fr = {}; for (const c of ['c', 'w', 'o']) fr[c] = Math.abs(tot[c]) > EPS ? d[c] / tot[c] : 1 / ds.length; acc = { c: acc.c + real.c * fr.c, w: acc.w + real.w * fr.w, o: acc.o + real.o * fr.o }; rates.push(acc); });
+        prev = R2[si];
+      } }
+    exact = sim(plan, rates);
+  }
+  // 急がなくていいもの: 計画に入らなかった1Lv目の上げ方を、値段あたりの1日のコインが多い順
+  const used = {}; for (const [id, L] of plan) used[id + ':' + L] = (used[id + ':' + L] || 0) + 1;
+  const rest = gs.map(g => ({ f: g.f, L: g.s, n: g.k - (used[g.id + ':' + g.s] || 0), price: price(g.f, g.s), day: g.d1.c * 1440 })).filter(x => x.n > 0 && x.day > 1 && isFinite(x.price)).sort((a, b) => b.day / b.price - a.day / a.price);
+  return { T0, Test: best, plan, steps, exact, rest, states, r0, rEnd: R2 && R2.length ? R2[R2.length - 1] : r0, groups: gs.map(g => ({ f: g.f, s: g.s, k: g.k, M: g.M, d1: g.d1 })), solves: jobs.length + states.length };
+}
+const API = { run, groupsOf };
+if (typeof module !== 'undefined') module.exports = API; else G.AniimoPlan = API;
+})(typeof self !== 'undefined' ? self : this);
+
+const CXPRICE={"畑": [10, 60, 700, 6200, 23500, 107000, 480000, 2180000], "森": [90, 400, 8200, 49000, 199000, 910000], "鉱山": [320, 4200, 31000, 143000, 340000, 910000, 2550000], "井戸": [1100, 20000, 98000, 240000, 720000, 1820000], "潮の砂城": [1500, 9800, 81000, 486800, 2280000], "ミツドリハウス": [4200, 269000], "わたぐも草ベッド": [18100, 81000, 320000], "星降るハンモック": [54000, 546000], "花舞風車": [453000], "メリーゴーランド式ミル": [170, 1800, 16000, 81000, 320000, 910000, 2180000], "作業台": [320, 1800, 8200, 31000, 143000, 340000, 910000, 1450000, 3040000], "メロディ乾燥機": [540, 1800, 8200, 36000, 143000, 300000, 910000, 2180000], "クレーンゲーム式コンロ": [540, 1800, 8200, 31000, 143000, 480000, 960000], "観覧車ふう糸車": [8200, 16300, 85000, 360000, 1090000], "蓄音機ふう調香台": [4200, 12300, 27000, 149000, 400000, 720000, 2850000], "ポンポン醸造樽": [4200, 14000, 61000, 270000, 720000, 2850000], "煮込み鍋": [1200, 12300, 16000, 72000, 230000, 910000, 2180000], "大火力かまど": [5900, 16300, 61000, 240000, 680000, 2850000], "熟成漬け込み樽": [5900, 16300, 61000, 240000, 720000, 1640000], "発電ポール": [21000, 45000, 120000, 340000, 720000], "ヒーター": [8200], "クーラー": [8200], "日光ランプ": [15700]}, CXGOAL={"2": [25, 0, 800], "3": [100, 120, 2900], "4": [550, 250, 7300], "5": [1300, 700, 32000], "6": [2320, 2880, 69000], "7": [8800, 5120, 180000], "8": [12160, 6400, 260000], "9": [16000, 19200, 510000], "10": [20480, 22400, 680000], "11": [58240, 30720, 1060000], "12": [78720, 48640, 1930000], "13": [101760, 67840, 2620000], "14": [199680, 76800, 3760000], "15": [245760, 158720, 4900000], "16": [322560, 194560, 8630000], "17": [409600, 266240, 11600000], "18": [819200, 450560, 17100000], "19": [1003520, 552960, 20800000], "20": [1699840, 942080, 34300000], "21": [2437120, 2703360, 52600000]};
+const CXP={busy:false, res:null, ws:[], id:0, done:0, total:0, ph:"", t0:0, tm:0};
+function cxpCoin(){ try{ const v=localStorage.getItem("aniimo-cxpcoin"); return v===null?"":v; }catch(e){ return CXP.coin||""; } }
+function cxpState(c,m){   // 今の施設の状態: {施設名: [1台ずつのLv(0=未購入)]} と最大Lv
+  const S={}, MAX={}, A=cxFlArr(c,m);
+  for(const a of m.fl||[]){ S[a[0]]=A[a[0]].slice(); MAX[a[0]]=a[3]; }
+  for(const [k,nm,n] of m.dev||[]){ const cur=(c.dev||{})[k]===undefined?n:+c.dev[k]; S[nm]=Array.from({length:n},(_,i)=>i<cur?1:0); MAX[nm]=1; }
+  if(m.poleFl&&m.poleN){ S["発電ポール"]=cxPoleU(c,m).slice(); MAX["発電ポール"]=m.poleMax; }
+  return {S,MAX}; }
+function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
+  c.fl=Object.assign({},c.fl||{}); c.dev=Object.assign({},c.dev||{});
+  for(const a of m.fl||[]){ const ls=S[a[0]]; if(!ls) continue; if(a[1]==="u") c.fl[a[0]]=ls.slice(); else { const o={}; for(const l of ls) if(l<a[3]) o[l]=(o[l]||0)+1; if(Object.keys(o).length) c.fl[a[0]]=o; else delete c.fl[a[0]]; } }
+  for(const [k,nm,n] of m.dev||[]) if(S[nm]){ const cur=S[nm].filter(x=>x>0).length; if(cur===n) delete c.dev[k]; else c.dev[k]=cur; }
+  if(S["発電ポール"]) c.fl["発電ポール"]=S["発電ポール"].slice();
+  if(!Object.keys(c.dev).length) delete c.dev;
+  return c; }
+function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
+function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=b3e4231627")); }catch(e){ break; } } return CXP.ws.length; }
+// 条件をまとめて計算(Worker を何個か並べて)
+function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
+  if(!conds.length) return res(out);
+  const feed=w=>{ if(next>=conds.length) return; const k=next++; w._k=k; w.postMessage({type:"rate", id, lv:+lv, conds:[conds[k]]}); };
+  for(const w of CXP.ws){ w.onmessage=e=>{ const d=e.data; if(d.type!=="rate"||d.id!==id) return; if(d.err){ rej(new Error(d.err)); return; } out[w._k]=d.r; done++; CXP.done=done; cxpTick(); if(done>=conds.length) res(out); else feed(w); };
+    w.onerror=()=>rej(new Error("worker")); feed(w); } }); }
+function cxpTick(){ const el=document.querySelector(".cxptime"); if(el) el.outerHTML=cxpProg(); }
+function cxpProg(){ const t=Math.floor((Date.now()-CXP.t0)/1000), ph=CXP.ph==="delta"?`<span>施設ごとの効果を計算しています</span>`:CXP.ph==="check"?`<span>決めた順番で計算し直しています</span>`:`<span>順番を組んでいます</span>`;
+  return `<span class="cxptime">${ph}<span>(${CXP.done}/${CXP.total})</span><span>・</span><span>${t}秒経過</span></span>`; }
+async function cxpRun(){
+  const lv=state.lv, m=CXMETA[lv], c=cxCond(), {S,MAX}=cxpState(c,m), g=CXGOAL[lv];
+  if(!g){ CXP.msg="このLvは調べられません。"; render(); return; }
+  const coin=Math.max(0,+String(cxpCoin()).replace(/[^0-9]/g,"")||0);
+  const n=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
+  if(!cxpPool(n)){ CXP.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  CXP.busy=true; CXP.res=null; CXP.msg=""; CXP.t0=Date.now(); CXP.ph="delta"; CXP.done=0; CXP.total=0; clearInterval(CXP.tm); CXP.tm=setInterval(cxpTick,1000); render();
+  const mk=St=>{ const c2=cxpApply(JSON.parse(JSON.stringify(c)),m,St); const cond=cxMakeCond(c2); cond.noLimit=false; return cond; };
+  const myId=CXP.id;
+  try{
+    const r=await AniimoPlan.run({S,MAX,P:CXPRICE,coin0:coin,need:{w:g[0],o:g[1],c:g[2]},have:{w:0,o:0},mandatory:(m.fl||[]).map(a=>a[0]),maxMs:6000,
+      evalRates:async(sts,ph)=>{ if(ph==="check"){ CXP.ph="plan"; cxpTick(); await new Promise(z=>setTimeout(z,30)); } return cxpEval(lv,sts.map(mk),ph); }});
+    if(!r) throw new Error("none");
+    CXP.res={lv, base:JSON.stringify(S), coin, r}; CXP.msg="";
+  }catch(e){ if(CXP.busy) CXP.msg="調べられませんでした(今の施設の状態では配置が組めないか、計算の部品を読み込めません)。"; }
+  cxpKill(); CXP.busy=false; clearInterval(CXP.tm); render(); }
+function cxpWhen(t,all){ const h=t/60; if(all){ if(!(t>0.5)) return `<span class="cxpnow">全部今すぐ買える</span>`; return h<48?`<span>全部買えるのは約${Math.max(1,Math.round(h))}時間後</span>`:`<span>全部買えるのは約${Math.round(h/24)}日後</span>`; }
+  if(!(t>0.5)) return `<span class="cxpnow">今すぐ買える</span>`; return h<48?`<span>約${Math.max(1,Math.round(h))}時間後</span>`:`<span>約${Math.round(h/24)}日後</span>`; }   // 12/2 まとめた行は最後の1つが買える時
+function cxpAct(f,L,n){ f=f==="発電ポール"?"パチパチ発電ポール":f; const cnt=n>1?`×${n}`:""; return L===0?`<b>${esc(f)}</b>${cnt?` ${cnt}`:""} <span>購入(Lv.1)</span>`:`<b>${esc(f)}</b>${cnt?` ${cnt}`:""} <span>Lv.${L}→${L+1}</span>`; }
+function cxpUI(c,m){
+  if(!cxpBelow(c,m)&&!(CXP.res&&CXP.res.lv===state.lv)) return "";
+  let h=`<fieldset class="cxset cxp"><legend>施設を買う・Lvを上げる順番${IBH(`<span class="ibp">「その他の条件」の施設のLvで選んだ今の状態から、次のキャンパーLvアップに必要な木材・鉱砂・ホームコインが一番早くそろう順番を調べます。</span><span class="ibp">1つ買うたびに配置を組み直す前提です。納品用に、各施設1つを最大まで上げる分も入れています。</span><span class="ibp">値段は2台目以降も同じとして計算します。木工台・煙突鍛造炉は、もう必要なLvまで上がっている前提です。</span>`)}</legend>`;
+  h+=`<label class="cxrow"><span>今持っているホームコイン</span><input type="text" id="cxp-coin" inputmode="numeric" autocomplete="off" value="${esc(cxpCoin())}" placeholder="例: 1500000"></label>`;
+  h+=`<div class="cxgo"><button type="button" class="cxbtn" id="cxp-go"${CXP.busy||CX.busy?" disabled":""}>${CXP.busy?"調べています…":"順番を調べる"}</button>${CXP.busy?`<button type="button" class="cxbtn2 cxstop" id="cxp-stop">止める</button>`:""}<span class="cxmsg" role="status">${CXP.busy?cxpProg():esc(CXP.msg||"")}</span></div>`;
+  const R=CXP.res; if(R&&R.lv===state.lv&&!CXP.busy){ const r=R.r, cur=JSON.stringify(cxpState(c,m).S);
+    const onStep=r.states.some(st=>JSON.stringify(st)===cur);
+    if(cur!==R.base&&!onStep) h+=`<p class="foot cxwarn">施設のLvを変えたので、下の順番は変える前の状態から調べたものです。</p>`;
+    if(cur!==R.base) h+=`<button type="button" class="cxbtn2 cxpshow" data-cxpshow="-1">施設のLvを調べたときの状態に戻す</button>`;
+    if(!r.steps.length) h+=`<p class="foot">今の状態から買っても、Lvアップは早くなりません。</p>`;
+    else { let k=0; const when=r.exact?r.exact.when:null;
+      h+=`<ol class="cxpl">${r.steps.map((st,i)=>{ const t=when?when[k+st.n-1]:null; k+=st.n; const on=cur===JSON.stringify(r.states[i]);
+        return `<li${on?' class="on"':""}><div class="cxpa">${cxpAct(st.f,st.L,st.n)}${st.must?` <span class="tag cxpmust">納品用</span>`:""}</div><div class="cxpb"><span>${st.cost.toLocaleString()}コイン</span><span>・</span>${t===null?"":cxpWhen(t,st.n>1)}</div><button type="button" class="cxbtn2 cxpshow" data-cxpshow="${i}">${on?"この時点の配置(表示中)":"この時点の配置を見る"}</button></li>`; }).join("")}</ol>`;
+      h+=`<p class="foot">買うたびに一番よい配置が変わります。「この時点の配置を見る」を押すと、「その他の条件」の施設のLvをその時点に変えて配置を計算します。「〜後」は今の所持コインからの目安です。</p><p class="foot cxwarn">押すと、今出ている配置の結果は消えます(この順番の一覧は残ります)。今の結果を残したいときは、先に「この結果を保存して、あとで見比べる」で保存してください。</p>`; }
+    if(r.rest&&r.rest.length){ h+=`<details class="cxprest"><summary>急がなくていいもの(Lvアップは早くならない・1日に増えるコインが値段のわりに多い順)</summary><ul>${r.rest.slice(0,12).map(x=>`<li>${cxpAct(x.f,x.L,1)}${x.n>1?`<span>(×${x.n}まで)</span>`:""}<span>・</span><span>${x.price.toLocaleString()}コイン</span><span>・</span><span>1日 約+${Math.round(x.day).toLocaleString()}コイン</span></li>`).join("")}</ul></details>`; } }
+  return h+`</fieldset>`; }
+document.getElementById("view").addEventListener("click",e=>{
+  if(e.target.id==="cxp-go"){ if(!CXP.busy&&!CX.busy) cxpRun(); return; }
+  if(e.target.id==="cxp-stop"){ CXP.id++; cxpKill(); CXP.busy=false; clearInterval(CXP.tm); CXP.msg="止めました。"; render(); return; }
+  const b=e.target.closest("[data-cxpshow]"); if(b&&CXP.res){ const i=+b.dataset.cxpshow, St=i<0?JSON.parse(CXP.res.base):CXP.res.r.states[i]; if(!St) return; const m=CXMETA[state.lv]; cxpApply(cxCond(),m,JSON.parse(JSON.stringify(St))); render(); cxRun(); const g=document.getElementById("cx-go"); if(g) g.scrollIntoView({block:"center"}); }
+});
+document.getElementById("view").addEventListener("input",e=>{ if(e.target.id!=="cxp-coin") return; const v=e.target.value.replace(/[^0-9]/g,""); CXP.coin=v; try{ localStorage.setItem("aniimo-cxpcoin",v); }catch(_){} });
+
+function cxRun(){
+  const lv=state.lv, key=cxKey(), cond=cxMakeCond();
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=b3e4231627"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
