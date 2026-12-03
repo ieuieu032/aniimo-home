@@ -36,6 +36,9 @@ function look0(raw){const [k,nums]=norm(raw); const d=DICT[LANG]||{}; let v=d[k]
 function isPhr(el){return PHR.has(el.tagName)||(el.tagName==="SPAN"&&!el.className);}
 function deepPhr(el){if(!isPhr(el)) return false; for(const c of el.children){if(!deepPhr(c)) return false;} return true;}
 function text(n){if(n.parentNode&&SKIP.has(n.parentNode.tagName)) return; const v=n.nodeValue; if(!JP.test(v)||inTR(v)) return; const t=look(v); if(t===null) return; if(n.__ja===undefined) n.__ja=v; const lead=v.match(/^\s*/)[0], tail=v.match(/\s*$/)[0]; n.nodeValue=lead+t+tail;}
+/* 12/4 es: 日本語を含まない「Lv.3」「Lv.2→3」などの短い文字列も「Nv. 3」に(ボタン・表・順番の一覧) */
+function esLv(root){ if(LANG!=="es") return; const fx=n=>{ if(n.parentNode&&SKIP.has(n.parentNode.tagName)) return; const v=n.nodeValue; if(!/Lv\.?\s?\d/.test(v)) return; if(n.__ja===undefined) n.__ja=v; n.nodeValue=v.replace(/Lv\.?\s?(?=\d)/g,"Nv. "); };
+  if(root.nodeType===3){fx(root);return;} if(root.nodeType!==1||SKIP.has(root.tagName)||(root.closest&&root.closest("[data-noi18n]"))) return; const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); let n; while(n=tw.nextNode()) fx(n); }
 function walk(el){
   if(el.nodeType===3){text(el);return;}
   if(el.nodeType!==1||SKIP.has(el.tagName)||el.hasAttribute("data-noi18n")) return;
@@ -53,7 +56,7 @@ function restore(root){
   for(const x of els){ if(x.nodeType===1&&x.__ja!==undefined&&x.isConnected){x.innerHTML=x.__ja; delete x.__ja; delete x.__trh;} }
 }
 let obs=null, busy=false;
-function apply(root){ if(LANG==="ja") return; busy=true; try{walk(root);}finally{busy=false;} if(obs) obs.takeRecords(); }
+function apply(root){ if(LANG==="ja") return; busy=true; try{walk(root); esLv(root);}finally{busy=false;} if(obs) obs.takeRecords(); }
 function setLang(l){
   if(!DICT[l]&&l!=="ja") l="ja";
   busy=true; restore(document.body); if(document.title.__ja){} busy=false; if(obs) obs.takeRecords();
@@ -69,7 +72,7 @@ window.i18nLang=()=>LANG; window.i18nT=s=>LANG==="ja"?s:(look(s)??s); window.i18
 window.i18nInit=function(){
   const sel=document.getElementById("lang-sel");
   if(sel){sel.innerHTML=LANGS.filter(x=>x[0]==="ja"||DICT[x[0]]).map(x=>`<option value="${x[0]}">${x[1]}</option>`).join(""); sel.value=LANG; sel.addEventListener("change",()=>setLang(sel.value));}
-  obs=new MutationObserver(recs=>{ if(busy||LANG==="ja") return; const set=new Set(); for(const r of recs){ if(r.type==="characterData") set.add(r.target); else r.addedNodes.forEach(n=>set.add(n)); } busy=true; try{set.forEach(n=>{if(n.isConnected) walk(n);});}finally{busy=false;} obs.takeRecords(); });
+  obs=new MutationObserver(recs=>{ if(busy||LANG==="ja") return; const set=new Set(); for(const r of recs){ if(r.type==="characterData") set.add(r.target); else r.addedNodes.forEach(n=>set.add(n)); } busy=true; try{set.forEach(n=>{if(n.isConnected){ walk(n); esLv(n); }});}finally{busy=false;} obs.takeRecords(); });
   obs.observe(document.body,{childList:true,subtree:true,characterData:true});
   setLang(LANG);
 };
