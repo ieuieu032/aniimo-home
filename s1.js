@@ -230,7 +230,7 @@ function envBlock(X){
   let body="";
   if(busy) body=`<p class="envmsg"><span class="cxspin"></span><span>計算中…</span> <span class="envsec">${Math.floor((Date.now()-ENVL.t0)/1000)}</span><span>秒</span></p>`;
   else if(res===null) body=`<p class="envmsg">この配置は、ほかの設備の範囲にかからないように全部を並べる置き方が見つかりませんでした。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">もう一度計算する</button></p>`;
-  else if(res) body=`<div class="envfig">${envSVG(sp,res)}</div><ul class="envleg">${devLeg}${grLeg}</ul><p class="foot">何もない平らな土地に置いた場合の例です(1目盛り=1マス、点線の四角=設備の範囲)。範囲に1マスでもかかれば効果があり、ほかの設備の範囲にはかからないように置いています(暖かい同士は猛暑になり、猛暑と猛暑・猛暑と暖かいが重なると、どの温度帯でもなくなるため)。全体の広さは約${res.box[2]}×${res.box[3]}マスです。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">別の例を計算する</button></p>`;
+  else if(res) body=`<div class="envfig">${envSVG(sp,res)}</div><ul class="envleg">${devLeg}${grLeg}</ul><p class="foot">何もない平らな土地に置いた場合の例です(1目盛り=1マス、点線の四角=設備の範囲)。範囲に1マスでもかかれば効果があり、ほかの設備の範囲にはかからないように置いています(暖かい同士は猛暑になり、猛暑と猛暑・猛暑と暖かいが重なると、どの温度帯でもなくなるため)。全体の広さは約${res.box[2]}×${res.box[3]}マスです。</p>${res.n>1?`<p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">別の例を計算する</button></p>`:""}`;
   else body=`<p>ヒーター・クーラーを使う畑・森・施設が全部収まる置き方を計算して、図で出します。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}">配置例を計算</button></p>`;
   ENVL.cur=sp;
   return `<section class="area envlay" id="envlay"><h3>ヒーター・クーラーの置き方の例</h3>${body}</section>`;
@@ -239,11 +239,11 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=6a3f04ee98"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=d0fef4f2fb"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
-  ENVL.w.postMessage({type:"envlay",id:k,devs:sp.devs,groups:sp.groups.map(g=>({s:g.s,n:g.n,need:g.need,key:g.key})),opt:{ms:8000,maxMs:20000,enough:20,seed:1+(ENVL.seed[sp.key]||0)*7919}});
+  ENVL.w.postMessage({type:"envlay",id:k,devs:sp.devs,groups:sp.groups.map(g=>({s:g.s,n:g.n,need:g.need,key:g.key})),opt:{ms:8000,maxMs:20000,enough:20,seed:1+(ENVL.seed[sp.key]||0)*7919,alt:ENVL.seed[sp.key]||0}});
 }
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-envgo]"); if(!b) return; envRun(!!b.dataset.envnext); });
 
@@ -553,7 +553,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=6a3f04ee98")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=d0fef4f2fb")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -638,7 +638,7 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=6a3f04ee98"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=d0fef4f2fb"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
