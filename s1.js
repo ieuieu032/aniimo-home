@@ -582,7 +582,7 @@ async function cxpRun(){
   cxpKill(); CXP.busy=false; clearInterval(CXP.tm); render(); }
 function cxpWhen(t,all){ const h=t/60; if(all){ if(!(t>0.5)) return `<span class="cxpnow">全部今すぐ買える</span>`; return h<48?`<span>全部買えるのは約${Math.max(1,Math.round(h))}時間後</span>`:`<span>全部買えるのは約${Math.round(h/24)}日後</span>`; }
   if(!(t>0.5)) return `<span class="cxpnow">今すぐ買える</span>`; return h<48?`<span>約${Math.max(1,Math.round(h))}時間後</span>`:`<span>約${Math.round(h/24)}日後</span>`; }   // 12/2 まとめた行は最後の1つが買える時
-function cxpAct(f,parts){ f=f==="発電ポール"?"パチパチ発電ポール":f; return `<b>${esc(f)}</b> `+parts.map(({L,n,lab})=>(L===0?`<span>購入(Lv.1)</span>`:`<span>Lv.${L}→${L+1}</span>`)+(lab?`<span>(${lab})</span>`:n>1?` ×${n}`:"")).join(`<span>、</span>`); }
+function cxpAct(f,parts){ f=f==="発電ポール"?"パチパチ発電ポール":f==="ヒーター"?"熱エネルギー炉(ヒーター)":f; return `<b>${esc(f)}</b> `+parts.map(({L,n,lab})=>(L===0?`<span>購入(Lv.1)</span>`:`<span>Lv.${L}→${L+1}</span>`)+(lab?`<span>(${lab})</span>`:n>1?` ×${n}`:"")).join(`<span>、</span>`); }
 // 12/3 ユーザー: 同じ施設・同じLvの行が2つ以上あると重複に見えるので「○台目」を付ける(急がなくていいものにも出るときは「残りの○台」)
 function cxpLabels(r){ const tot={}, cnt={}, K=(f,L)=>f+":"+L;
   r.steps.forEach(st=>st.parts.forEach(pt=>{ const k=K(st.f,pt.L); tot[k]=(tot[k]||0)+1; }));
