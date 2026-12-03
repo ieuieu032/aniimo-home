@@ -137,7 +137,7 @@ function rowHTML(r){
 })();
 let state={lv:"21",k:0};
 try{const s=JSON.parse(localStorage.getItem("aniimo-home3")||"null"); if(s&&D[s.lv]&&D[s.lv].opts[s.k]) state=s;}catch(e){}
-const D0=Object.assign({},D); function applyNF(){const S=state.nf?DN:D0; for(const k in S) D[k]=S[k];} const NF_END=new Date(2026,11,10,8).getTime(); if(Date.now()>=NF_END&&!(state.nfAt>=NF_END)) state.nf=true; else if(Date.now()<NF_END&&!(state.nfAt>=new Date(2026,9,29,10).getTime())) state.nf=false;   /* 10/30 イベント期間中はイベント対応から(10/29 10:00 以降にボタンで選んだ場合はそれを優先) */ applyNF();
+const D0=Object.assign({},D); function applyNF(){const S=state.nf?DN:D0; for(const k in S) D[k]=S[k];} const NF_END=new Date(2026,11,10,8).getTime(); if(!(state.nfAt>=new Date(2026,9,29,10).getTime())) state.nf=false;   /* 12/3 ユーザー: イベント終了の自動切り替えはしない(終わったらユーザーの指示で切り替える) */   /* 10/30 イベント期間中はイベント対応から(10/29 10:00 以降にボタンで選んだ場合はそれを優先) */ applyNF();
 const DLBTN=["効率重視","デイリー納品対応"];
 const DMODES=[["A","先取りで集める"],["B","森以外を集め直す"],["C","森も集め直す"]], DMN=()=>(DMODES.find(m=>m[0]===(state.dm||"A"))||DMODES[0])[1];
 const DMTXT={A:"先のLvで使う素材も、作っても木材が減らない最初のLvでまとめて集めておく、いちばん効率のよい配置です。Lv.9からこの配置を続けていれば、前のLvで集めた素材を作り直さずに済みます。",
