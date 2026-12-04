@@ -135,7 +135,7 @@ function rowHTML(r){
   btn.addEventListener("click",()=>{const next=cur()==="dark"?"light":"dark"; root.dataset.theme=next; try{localStorage.setItem("aniimo-theme",next);}catch(e){} paint();});
   try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!root.dataset.theme) paint();});}catch(e){}
 })();
-let state={lv:"21",k:0};
+let state={lv:"2",k:0};
 try{const s=JSON.parse(localStorage.getItem("aniimo-home3")||"null"); if(s&&D[s.lv]&&D[s.lv].opts[s.k]) state=s;}catch(e){}
 const D0=Object.assign({},D); function applyNF(){const S=state.nf?DN:D0; for(const k in S) D[k]=S[k];} const NF_END=new Date(2026,11,10,8).getTime(); if(!(state.nfAt>=new Date(2026,9,29,10).getTime())) state.nf=false;   /* 12/3 ユーザー: イベント終了の自動切り替えはしない(終わったらユーザーの指示で切り替える) */   /* 10/30 イベント期間中はイベント対応から(10/29 10:00 以降にボタンで選んだ場合はそれを優先) */ applyNF();
 const DLBTN=["効率重視","デイリー納品対応"];
