@@ -24,6 +24,10 @@
       C[o.ia] = [0, 0]; C[o.ib] = [dp, dy || 0];
       o.left.slice().reverse().forEach((i, j) => { C[i] = [-(j + 1) * dn, 0]; });
       o.right.forEach((i, j) => { C[i] = [dp + (j + 1) * dn, dy || 0]; });
+    } else if (kind === 'col') {   // 12/4 ユーザー: 同じ側の設備は縦に積む(左の列は重ねる1台目の側、右の列は2台目の側)
+      C[o.ia] = [0, 0]; C[o.ib] = [dp, dy || 0];
+      o.left.forEach((i, j) => { C[i] = [0, (j + 1) * dn]; });
+      o.right.forEach((i, j) => { C[i] = [dp, (dy || 0) + (j + 1) * dn]; });
     } else {   // 2段: 上の段に重ねる2台、下の段に残り(列をそろえる)
       const rest = [...o.left, ...o.right]; if (!rest.length) return null;
       C[o.ia] = [0, 0]; C[o.ib] = [dp, dy || 0];
@@ -111,17 +115,18 @@
   }
   function solveNeat(H, devs, groups, opt) {
     opt = opt || {}; const t0 = Date.now(), lim = opt.maxMs || 20000, out = [];
-    const kinds = devs.length >= 3 ? ['row', 'grid'] : ['row'];
+    const kinds = devs.length >= 3 ? ['col', 'grid', 'row'] : ['row'];
     const pairOK = {}, pn = groups.find(g => g.need.length > 1).need, cntT = t => devs.filter(d => d.t === t).length;
     const gp = groups.filter(g => g.need.length > 1 || (pn.includes(g.need[0]) && cntT(g.need[0]) === 1));
     // まず格子の上だけで、重ねる2台は同じ高さ → 入らなければ、2マス単位で自由に・2台を斜めにも
     for (const free of [false, true]) {
       for (const kind of kinds) {
-        let got = null;
+        let got = null; const kEnd = Date.now() + (free ? 9000 : 4000);   // 並べ方ごとの時間(縦に積む形で時間を使い切らないように)
         const DP = [20, 22, 24, 18, 16, 26, 14, 28, 12, 30, 10, 32, 8, 34, 6, 4, 2];
         const PS = DP.map(d => [d, 0]);
         if (free) { const q = []; for (let dp = 0; dp <= 34; dp += 2) for (let dy = 2; dy <= 16; dy += 2) q.push([dp, dy]); q.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); PS.push(...q); }
         for (const [dp, dy] of PS) {
+          if (Date.now() > kEnd || Date.now() - t0 > lim) break;
           // 先に、重ねる物だけが2台のまわりに入るか(入らなければ、ほかの台との間を変えても入らない)
           const pk = dp + ',' + dy + ',' + free;
           if (!(pk in pairOK)) { const o = orders(devs, groups), D2 = [dev(devs[o.ia], 0, 0), dev(devs[o.ib], dp, dy)];
@@ -129,7 +134,7 @@
           if (!pairOK[pk]) continue;
           {
             for (const dn of devs.length > 2 ? [28, 32, 36, 40, 44] : [0]) {
-              if (Date.now() - t0 > lim) break;
+              if (Date.now() - t0 > lim || Date.now() > kEnd) break;
               const D = arrange(devs, groups, kind, dp, dn, dy); if (!D) break;
               if (D.some((a, i) => D.some((b, j) => j > i && !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.w <= b.y || b.y + b.w <= a.y)))) continue;
               const tq = Date.now(); const r = solveD(H, D, groups, opt.each || 3, free); if (opt.log) opt.log([kind, free, dp, dy, dn, !!r, Date.now() - tq]); if (!r) continue;
@@ -144,7 +149,7 @@
       }
       if (out.length) break;
     }
-    out.sort((a, b) => a.score - b.score);
+    const KR = { col: 0, grid: 1, row: 2 }; out.sort((a, b) => KR[a.kind] - KR[b.kind] || a.score - b.score);   // 縦に積む形を先に
     if (!out.length) return null;
     const r = out[(opt.alt || 0) % out.length]; r.ms = Date.now() - t0; r.n = out.length; return r;
   }
