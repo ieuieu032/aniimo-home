@@ -126,7 +126,7 @@ function base(g){const f=isFarm(g); return g.carry?(f?0.4:0.6):(f?0.5:0.9);}
 // 運搬の戦力として数える割合(加工に使わなかった残りに掛ける。両方持ちは畑・森の作業があるので7割)
 function haulf(g){return g.hv?(isFarm(g)?0.7:1.0):0;}   // 11/4 ユーザー: 運搬の戦力はLv.2以上だけ数える
 // 草・土・水・闇は各3体以上(土・草は運搬なしを1体ずつ)。運搬の戦力はLv.15 MAXで3.0体分(配置ごとの値は data の haul)
-const EXTRA={'木工台':1.2,'煙突鍛造炉':1.1};
+const EXTRA={'木工台':1.2,'煙突鍛造炉':1.2};   // 12/9 ユーザー: 鉱山にも活力まかない飯を使うので鉱砂も木材と同じ1.2倍
 const MARGIN=1.0, FIELDMIN=3, NCFIELD=['草','土'], HAULDEF=3.0;
 function margin(g){return MARGIN;}
 const num=x=>(+x).toFixed(6);
