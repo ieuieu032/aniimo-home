@@ -2,6 +2,12 @@
 //   設備は横一列(または2段の格子)に等間隔で並べ、重ねる2台は隣どうしに。
 //   置くものは、設備の中心からの格子(物の大きさごと、中心そろえ or 半分ずらし)の上だけに置き、内側の輪から埋める(整数計画で、重なり・範囲のルールを守る)。
 (function (root) {
+  // 12/11 ユーザー: 12/10 のアップデートから、猛暑に暖かい・猛暑を重ねても猛暑のまま(クーラーの凍結も同じ)。暖かい同士は猛暑、涼しい同士は凍結。
+  //   ヒーターとクーラーが両方かかるのは1台ずつのときだけ(暖+凍=涼、猛+涼=暖、猛+凍・暖+涼=どの温度帯でもない)。物に要る温度帯と同じになればよい
+  const ENVV = { 'H暖かい': [1, 0], 'H猛暑': [2, 0], 'C涼しい': [0, 1], 'C凍結': [0, 2] };
+  function envOf(ts) { let h = 0, c = 0, nh = 0, nc = 0; for (const t of ts) { const v = ENVV[t]; if (!v) return NaN; if (v[0]) { h += v[0]; nh++; } else { c += v[1]; nc++; } }
+    if (nh && nc) return (nh === 1 && nc === 1) ? h - c : NaN; return nh ? Math.min(h, 2) : nc ? -Math.min(c, 2) : 0; }
+  function envOk(ts, need) { const a = envOf(ts); return a !== 0 && a === envOf(need); }
   const RANGE = 18;
   function dev(d, cx, cy) { const x = cx - d.w / 2, y = cy - d.w / 2, h = (RANGE - d.w) / 2; return { t: d.t, w: d.w, x, y, cx, cy, r: [x - h, y - h, x + d.w - 1 + h, y + d.w - 1 + h] }; }
   const touch = (x, y, s, d) => !(x + s - 1 < d.r[0] || d.r[2] < x || y + s - 1 < d.r[1] || d.r[3] < y);
@@ -56,8 +62,8 @@
             const x = ax + ox - s / 2, y = ay + oy - s / 2;
             if (x !== Math.floor(x) || y !== Math.floor(y)) continue;
             if (x + s - 1 < minX - s || x > maxX + s || y + s - 1 < minY - s || y > maxY + s) continue;
-            const tt = D.filter(d => touch(x, y, s, d)).map(d => d.t).sort().join('|');
-            if (tt !== nd || onBody(x, y, s, D)) continue;
+            const tt = D.filter(d => touch(x, y, s, d)).map(d => d.t);
+            if (!envOk(tt, g.need) || onBody(x, y, s, D)) continue;
             // 1台だけにかける物は、その台の格子だけ(ほかの同じ種類の台の格子とは別)
             if (g.need.length === 1) { const own = D.findIndex(d => d.t === g.need[0] && touch(x, y, s, d)); if ('' + own !== an) continue; }
             const key = x + ',' + y; if (seen.has(key + '|' + ph + '|' + an)) continue; seen.add(key + '|' + ph + '|' + an);

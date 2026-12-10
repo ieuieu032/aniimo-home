@@ -1,8 +1,14 @@
 // 11/29 ユーザー: ヒーター・クーラーを重ねる配置のとき、全部が収まる配置例を図で出す
 //   平らな土地・1マス単位。ヒーター本体2×2・クーラー本体4×4、範囲はどちらも18×18(本体が真ん中)。範囲に1マスでもかかれば効果。
-//   植える・置くものは、決められた設備(の組み合わせ)の範囲だけにかかること(暖+暖=猛暑、猛暑+猛暑・猛暑+暖かいはどの温度帯でもないので、同じ設備が2台かかるのもダメ)。
+//   植える・置くものは、決められた設備(の組み合わせ)の範囲だけにかかること(12/11〜 重なりは envOk のルール)。
 //   ランダムに設備を並べ → 近い所から詰める、を時間いっぱい繰り返して、一番正方形に近くて小さいものを返す。
 (function (root) {
+  // 12/11 ユーザー: 12/10 のアップデートから、猛暑に暖かい・猛暑を重ねても猛暑のまま(クーラーの凍結も同じ)。暖かい同士は猛暑、涼しい同士は凍結。
+  //   ヒーターとクーラーが両方かかるのは1台ずつのときだけ(暖+凍=涼、猛+涼=暖、猛+凍・暖+涼=どの温度帯でもない)。物に要る温度帯と同じになればよい
+  const ENVV = { 'H暖かい': [1, 0], 'H猛暑': [2, 0], 'C涼しい': [0, 1], 'C凍結': [0, 2] };
+  function envOf(ts) { let h = 0, c = 0, nh = 0, nc = 0; for (const t of ts) { const v = ENVV[t]; if (!v) return NaN; if (v[0]) { h += v[0]; nh++; } else { c += v[1]; nc++; } }
+    if (nh && nc) return (nh === 1 && nc === 1) ? h - c : NaN; return nh ? Math.min(h, 2) : nc ? -Math.min(c, 2) : 0; }
+  function envOk(ts, need) { const a = envOf(ts); return a !== 0 && a === envOf(need); }
   const RANGE = 18;
   function mkRng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
   // devs: [{t:'H猛暑', w:2}], groups: [{s, n, need:['H猛暑','C涼しい'], key}]
@@ -47,7 +53,7 @@
       for (let y = y0; y + s <= OY + GH; y += st) for (let x = x0; x + s <= OX + GW; x += st) {
         const tt = []; let near = 0;
         for (const d of D) if (!(x + s - 1 < d.r[0] || d.r[2] < x || y + s - 1 < d.r[1] || d.r[3] < y)) tt.push(d.t);
-        if (tt.sort().join('|') !== nd) continue;
+        if (!envOk(tt, g.need)) continue;
         const cx = x + s / 2, cy = y + s / 2; let best = Infinity;
         for (const d of targ) { const dd = Math.abs(cx - d.x - d.w / 2) + Math.abs(cy - d.y - d.w / 2); if (dd < best) best = dd; }
         if (g.need.length > 1) { near = 0; for (const t of g.need) { let b = Infinity; for (const d of targ) if (d.t === t) b = Math.min(b, Math.abs(cx - d.x - d.w / 2) + Math.abs(cy - d.y - d.w / 2)); near += b; } best = near; }
@@ -112,7 +118,7 @@
       for (let y = y0; y <= maxY; y += st) for (let x = x0; x <= maxX; x += st) {
         const tt = []; for (const d of D) if (!(x + s - 1 < d.r[0] || d.r[2] < x || y + s - 1 < d.r[1] || d.r[3] < y)) tt.push(d.t);
         if (align && s !== 10 && ((x % s + s) % s || (y % s + s) % s)) continue;
-        if (tt.sort().join('|') !== nd || body(x, y, s)) continue;
+        if (!envOk(tt, g.need) || body(x, y, s)) continue;
         // 見た目: 近い設備の範囲のまわりに、すき間なく並ぶ位置(森は8マス・畑は4マスの目)を少し優先
         let nd0 = null, dn = Infinity; for (const d of D) if (g.need.includes(d.t)) { const q = Math.abs(x + s / 2 - d.x - d.w / 2) + Math.abs(y + s / 2 - d.y - d.w / 2); if (q < dn) { dn = q; nd0 = d; } }
         const mis = s === 10 || !nd0 ? 0 : (((x - nd0.r[0] + s - 1) % s + s) % s ? 3 : 0) + (((y - nd0.r[1] + s - 1) % s + s) % s ? 3 : 0);

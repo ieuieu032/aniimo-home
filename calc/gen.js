@@ -80,7 +80,7 @@ function make(S) {
     let fac = [];
     for (const [pk, note] of [['砂城:真珠:暖', 'ヒーター(暖かい)の範囲内に置く'], ['砂城:真珠:猛涼', 'ヒーター(猛暑)とクーラー(涼しい)の範囲が重なる所に置く(暖かいになる)'], ['砂城:真珠:None', 'ヒーターなしでOK(時間は1.25倍)'], ['砂城:真珠:旧', 'ヒーターなしでOK(時間は1.25倍)']]) {
       if (pyround(g(pk))) { const [to, sub] = describe('真珠');
-        if (lv >= S.PEARL_FAST_LV && pk === '砂城:真珠:None') { fac.push({ fac: '潮の砂城', p: '高速レシピ・真珠', n: pyround(g(pk)), to, sub }); continue; }
+        if (lv >= S.PEARL_FAST_LV && pk !== '砂城:真珠:旧') { fac.push({ fac: '潮の砂城', p: '高速レシピ・真珠', n: pyround(g(pk)), to, sub: [note, sub].filter(Boolean).join('。') }); continue; }   // 12/11 高速レシピ・真珠も暖かいが必要
         fac.push({ fac: '潮の砂城', p: '真珠', n: pyround(g(pk)), to, sub: [note, sub].filter(Boolean).join('。') }); } }
     if (pyround(g('砂城:交互'))) fac.push({ fac: '潮の砂城', p: '高速レシピ・海塩と真珠を交互に', n: 1, to: [], sub: '潮の砂城が1つなので、高速レシピ・海塩と真珠を交互に作る(真珠はヒーターなしでOK)' });
     if (pyround(g('砂城'))) { const [to, sub] = describe('海塩'); fac.push({ fac: '潮の砂城', p: lv >= 8 ? '高速レシピ・海塩' : '海塩', n: pyround(g('砂城')), to, sub }); }
