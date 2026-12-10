@@ -7,7 +7,7 @@ function make(S) {
   const FAC = {}; for (const [f, rs] of Object.entries(S.FACS)) for (const r of rs) FAC[r] = f;
   const EVN = S.EVN, COMBO = S.COMBO;
   const NAME_FARM = { '通常ジャガイモ': 'ジャガイモ', '通常小麦': '小麦', '高速リュウゼツラン': '高速レシピ・リュウゼツラン', '小麦': '高速レシピ・小麦', 'ジャガイモ': '高速レシピ・ジャガイモ', '高速イネ': '高速レシピ・イネ', '高速イチゴ': '高速レシピ・イチゴ', '大根': EVN['大根'], '椒': EVN['椒'] };
-  const NAME_FOREST = { '高速カエデ': '高速レシピ・カエデシロップ', '高速竹': '高速レシピ・竹', '高速レモン': '高速レシピ・レモン', 'カエデ': 'カエデシロップ', 'シュロ': 'シュロの皮' };
+  const NAME_FOREST = { ...(S.EVNF || {}), '高速カエデ': '高速レシピ・カエデシロップ', '高速竹': '高速レシピ・竹', '高速レモン': '高速レシピ・レモン', 'カエデ': 'カエデシロップ', 'シュロ': 'シュロの皮' };
   const ENVJP = { '暖': '暖かい', '猛': '猛暑', '涼': '涼しい', '凍': '凍結' };
   const DEVJP = { '暖': 'ヒーター', '猛': 'ヒーター', '涼': 'クーラー', '凍': 'クーラー', 'L': '日光ランプ' };
   const DISP = { '椒': EVN['椒'], '大根': EVN['大根'], 'カエデ': 'カエデシロップ', 'シュロ': 'シュロの皮' };
@@ -174,9 +174,10 @@ function make(S) {
     const food = '食料は' + fd.map(([n, c]) => `${n}1日約${ceil(c)}${unit(n)}`).join('と') + 'を食料箱へ';
     const L = S.LEVEL[lv];
     const feff = k => { const [, t, md] = k.split(':'); const env = S.FOREST[t][5]; if (md === 'None') return effNone(env); return effCov(env, COMBO[md] || md) || 0.0; };
-    let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * S.FOREST[t][2] / S.FOREST[t][3] * feff(k); }
+    let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * (t === '椒' && S.FROSTW ? S.FROSTW[lv] : S.FOREST[t][2] / S.FOREST[t][3]) * feff(k); }   // 12/10 スノーパインの木材は最大木材と同じ
     const ore = pyround(g('鉱:銀')) * 165 / 25 + pyround(g('鉱:宝石')) * 122 / 25 + pyround(g('鉱:石英')) * S.MINE_QUARTZ[1] + pyround(g('鉱:銅')) * S.MINE_COPPER[1] + pyround(g('鉱山')) * S.MINE_SHELL[1] + pyround(g('鉱:岩石')) * 3 / 6.25 + pyround(g('鉱:粘土')) * 16 / 17.857 + rbOre(g);
     let pts = 0; for (const [k, v] of xs) if (k.startsWith('畑:') && (k.split(':')[1] === '大根' || k.split(':')[1] === '椒')) { const c = S.FARM[k.split(':')[1]]; pts += v * (c[0] + 2) / c[1]; }
+    for (const [k, v] of xs) if (k.startsWith('森:椒:')) { const c = S.FOREST['椒']; pts += v * (c[1] + 2) / c[3]; }   // 12/10 スノーパイン(森)
     for (const [o, pt] of Object.entries(PTSET)) pts += g('作:' + o) * pt;
     const R_ = k => pyround(g(k));
     const facs = { mine: nmine, well: pyround(['井:井戸水', '井:通常井戸水', '井:清水', '井:高速清水', '井:深層湧水', '井:高速深層湧水', '井:天然鉱泉', '井:高速天然鉱泉', '井:雪解けの冷泉'].reduce((a, k) => a + g(k), 0)), windmill: R_('風車') + R_('風車:低'),
