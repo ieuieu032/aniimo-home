@@ -76,11 +76,29 @@ function make(S) {
   // lvupproc.py
   const CH = [['木工台', ['木材', '荒材', '規格木材', '集成材の梁', '高密度木製部材'], 'wood'], ['煙突鍛造炉', ['鉱砂', '粗粒骨材', '焼結鉱石レンガ', '精錬鉱材', '微結晶鉱物板'], 'ore']];
   const RATIO = [null, 8, 8, 8, 4];
-  function lvup(lv, o) {
+  function lvup(lv, o, swOK) {
     o.proc = o.proc.filter(g => !g.lvup); const n = S.STAGES[lv];
+    const nb = Math.max((S.BENCH || {})[lv] || 0, n);   // 12/11 ユーザー: 木工台・煙突鍛造炉は Lv.21 から5台
     for (const [fac, names, key] of CH) {
       const per = o[key] * 1440; let div = 1; let gs = [];
       for (let st = 1; st <= n; st++) { div *= RATIO[st]; const g = { f: fac, items: [{ r: names[st], d: pyround(per / div), ins: names[st - 1] }], lvup: true }; if (lv >= 12) g.lv = st === n ? st : `${st}〜${n}`; gs.push(g); }
+      if (nb >= 5 && n === 4) {
+        // 12/11 ユーザー: 5台あると、切り替えなしでも1台1レシピにできる。切り替えありなら1段目を4台に分けて、全部を電力モードで回せることがある
+        const first = names[1], d1 = gs[0].items[0].d, g4 = gs[3];
+        if (!swOK) {
+          const k = (d1 * 34 * 100 / (300 * 1.2) / 86400 > 1 + 1e-9) ? 2 : 1;   // 能力Lv3のアニモ1体で1日に作れる量を超えるときは2台
+          const g1 = gs[0], out = [];
+          for (let i = 0; i < k; i++) out.push(Object.assign({}, g1, { items: [Object.assign({}, g1.items[0], { d: pyround(d1 / k) })] }, k > 1 ? { sub: `${first}は量が多く、1台では追いつかないので2台で作る。` } : {}));
+          gs = out.concat(gs.slice(1));
+        } else {
+          const m = nb - 1, g1 = gs[0], out = [];
+          for (let i = 0; i < m; i++) out.push(Object.assign({}, g1, { items: [Object.assign({}, g1.items[0], { d: pyround(d1 / m) })], sub: `${first}は量が多いので、${m}台に分けて作る。` }));
+          const gc = { f: fac, items: [gs[1].items[0], gs[2].items[0], g4.items[0]], lvup: true, sub: `${names[2]}・${names[3]}・${names[4]}は量が少ないので、1台でレシピを切り替えて作る。` };
+          if ('lv' in gs[1]) gc.lv = gs[1].lv;
+          gs = out.concat([gc]);
+        }
+        o.proc = o.proc.concat(gs); continue;
+      }
       if (fac === '木工台' && n >= 4) {
         const g1 = gs[0], d1 = g1.items[0].d;
         const ga = Object.assign({}, g1, { items: [Object.assign({}, g1.items[0], { d: pyround(d1 / 2) })], sub: '荒材は量が多く、1台では追いつかないので2台で作る。' }), gb = Object.assign({}, ga);
@@ -304,7 +322,7 @@ function make(S) {
   function page0(c, lv, opt) {
     const o = conv(clone(c));
     // 11/24 ユーザー: 切り替えありは、先に1台ずつに分けてから電力モードの台を選ぶ(まとめたままだと、時間の割合が出ない・台数より多く並ぶ)
-    levels(lv, o); tidy(o); lvup(lv, o); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw);
+    levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw);
     if (opt.ms && !opt.sw) msUnits(lv, o, opt.ms); delete o._pwLeft; delete o._pwAdd;   // 11/25 メイン＋サブ(電力モードの台が決まってから)
     if (opt.sw) for (const g of o.proc) if (g.pw && !g.lvup) {   // 電力モードの台は180%で止まらない: 1日のうち何%の時間で作り終わるか(使い過ぎ防止)
       for (const it of g.items) { const w = (WORK[it.r] || [0, 0])[1]; it.pct = w ? Math.max(1, Math.round(it.d * w / 1.8 / 86400 * 100)) : undefined; }
