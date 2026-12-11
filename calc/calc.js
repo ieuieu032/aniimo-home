@@ -170,9 +170,15 @@ function apply(T, cond, allow) {
       for (let k = 1; k <= top; k++) { const co = vs.filter(v => v[1] >= k).map(v => [v[0], 1]); if (co.length) flRows.push([co, -Infinity, nOf(f, k)]); }
       const tz = T.tags || {}; for (const key of ['zs:' + f, 'ld:' + f]) if (tz[key] !== undefined) R[tz[key]][2] = Math.min(R[tz[key]][2], nOf(f));
     }
+    // 12/11 ユーザー報告: 森のLvを下げると配置が組めなかった。スノーパイン(森:椒)の木材は「その森で一番多い木材と同じ」なので、
+    //   森の一番高いLvで使える一番よい量にそろえ、「全部を一番よいレシピに」の下限(lbOf)には入れない(数はイベント枠で決まる)
+    const isEvF = nm => /^(虹:)?森:椒:/.test(nm);
+    if (T.tags && T.tags.wood !== undefined && fl['森']) { const co = R[T.tags.wood][0], L = mx('森'); let b = 0;
+      for (const [i, c] of co) { const q = T.vlv[i]; if (!isEvF(V[i][0]) && q && q[1] <= L && V[i][2] > 0 && devOk(V[i][0])) b = Math.max(b, c); }
+      for (const t of co) if (isEvF(V[t[0]][0])) t[1] = b; }
     const tg = T.tags || {}, lbOf = (ri, f) => {   // 「全部を一番よいレシピに」の下限: 1台ずつ、そのLvで使える一番よい量の合計
       if (ri === undefined || !fl[f]) return; const co = R[ri][0]; let s = 0;
-      for (const l of fl[f]) { if (!l) continue; let b = 0; for (const [i, c] of co) { const q = T.vlv[i]; if (q && q[1] <= l && V[i][2] > 0 && devOk(V[i][0])) b = Math.max(b, c); } s += b; }
+      for (const l of fl[f]) { if (!l) continue; let b = 0; for (const [i, c] of co) { const q = T.vlv[i]; if (q && q[1] <= l && V[i][2] > 0 && devOk(V[i][0]) && !isEvF(V[i][0])) b = Math.max(b, c); } s += b; }
       R[ri][1] = s - 1e-6; };
     lbOf(tg.wood, '森'); lbOf(tg.ore, '鉱山');
     if (tg.mineall !== undefined && fl['鉱山']) R[tg.mineall][1] = nOf('鉱山');
