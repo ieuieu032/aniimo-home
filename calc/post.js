@@ -163,7 +163,7 @@ function make(S) {
     }
     for (const [k] of chosen) { const g = o.proc[k]; pj.push(g.items.map(it => it.r).join('と') + 'を作る' + g.f + '1台'); }
     let hj = head;
-    const al_ = l => ({ 1: 1, 2: 2, 3: 3, 4: 3, 5: 4 })[l];
+    const al_ = l => ({ 1: 1, 2: 2, 3: 3, 4: 3, 5: 3 })[l];   // 12/11 ユーザー: Lv.5 も雷Lv3 で100%
     if (head.startsWith('発電ポールを')) { const pl_ = poleLv !== undefined ? poleLv : S.POLE[lv].lv; const al = al_(pl_); const n_ = pole.n;
       // 11/23 ユーザー: Lv.5 で雷Lv4 が足りない分は雷Lv3(1本85%)
       const pls = (CUR && CUR.poles) ? CUR.poles.filter(l => l > 0).sort((a, b) => b - a) : null;
@@ -227,7 +227,7 @@ function make(S) {
     const pl = off ? 0 : (poleLv !== undefined ? poleLv : S.POLE[lv].lv);
     for (const a of o.areas) if (a[0] === 'アニモを占有する施設') for (const r of a[1]) if (r.fac === 'パチパチ発電ポール') {
       const has = (r.tag && r.tag[0] === 'rb') || (r.tag2 && r.tag2[0] === 'rb');
-      if (lv >= 20 && pl >= 5) { if (!has) { if (r.tag) r.tag2 = RB; else r.tag = RB; } }
+      if (false && lv >= 20 && pl >= 5) {   /* 12/11 雷Lv3 で100%なので虹色の印は付けない */ if (!has) { if (r.tag) r.tag2 = RB; else r.tag = RB; } }
       else if (has) { if (r.tag2 && r.tag2[0] === 'rb') delete r.tag2; else if (r.tag && r.tag[0] === 'rb') { if (r.tag2) { r.tag = r.tag2; delete r.tag2; } else delete r.tag; } }
     }
   }
