@@ -380,7 +380,7 @@ function render(){
 
   // need
   const nd=X.need.map(r=>`<div class="row"><div class="p"><span style="color:var(--muted);font-weight:500;font-size:.85em">${r[2].map(x=>PERS[x]?NM(x)+`(${PERS[x]})`:NM(x)).join("・")}</span><br>${NM(r[0])}</div><div class="n nx" style="white-space:nowrap">${(v=>v<0.1?"0.1体分未満":v.toFixed(1)+"体分")(r[1]*(state.nomatch?1.2:1))}</div><div class="to"></div></div>`).join("");
-  h+=`<h4 class="tsub">加工に必要な能力 <small>能力Lv3・${state.nomatch?"性格一致なし":"性格一致"}のアニモが加工だけをした場合の何体分か</small>${typeof IBH==="function"?IBH(`<span class="ibp">加工施設を動かすのに、どの能力のアニモがどれだけ要るかです。この分を「固定されない枠」のアニモで受け持ちます。</span><span class="ibp">能力Lvは、アニモのホーム能力(火・水・クラフトなど)のレベルです。</span><span class="ibp">性格一致は、加工施設ごとに合う性格(F・Sなどのアルファベット)をアニモが持っていることです。作業が速くなります。</span>`):""}</h4><div class="rows need">${nd}</div>`;
+  h+=`<h4 class="tsub">加工に必要な能力 <small>能力Lv3・${state.nomatch?"性格一致なし":"性格一致"}のアニモが加工だけをした場合の何体分か</small>${typeof IBH==="function"?IBH(`<span class="ibp">加工施設を動かすのに、どの能力のアニモがどれだけ要るかです。この分を「固定されない枠」のアニモで受け持ちます。</span><span class="ibp">能力Lvは、アニモのホーム能力(火・水・クラフトなど)のレベルです。</span><span class="ibp">性格一致は、加工施設ごとに合う性格(F・Sなどのアルファベット)をアニモが持っていることです。作業が速くなります。</span>`):""}</h4><div class="rows need">${nd||`<p class="foot" style="margin:4px 0 8px">この配置では、加工施設が全部電力モードで動くので、加工をするアニモは要りません。畑・森の作業をするアニモは、下の「固定されない枠」のとおりに置いてください。</p>`}</div>`;
 
   // flex
   h+=`<h4 class="tsub">固定されない枠 <small>加工と畑・森の作業をするアニモ</small>${typeof IBH==="function"?IBH(`<span class="ibp">施設に固定しないアニモです。空いている時間に、加工と畑・森の作業をします。</span>`):""}</h4>`;

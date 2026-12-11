@@ -239,7 +239,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1211e"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1211f"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
@@ -553,7 +553,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1211e")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1211f")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -635,10 +635,10 @@ function cxFlMaxAll(){ const c=cxCond(); c.fl={}; c.dev={}; }   // 「その他�
 document.getElementById("view").addEventListener("click",e=>{ if(e.target.id==="cx-flprev"){ cxFlPrev(); render(); } else if(e.target.id==="cx-flmax"){ cxFlMaxAll(); render(); } });
 
 function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:[Math.ceil((+c.slots||0)/2),Math.floor((+c.slots||0)/2)]; }   // 12/3 [ちびショウガ(畑), スノーパイン(森)]
-function cxDone(){ return !!(CX.res&&CX.res.final&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/3 同じ条件の結果が出ている
+function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1211e"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1211f"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
@@ -652,7 +652,7 @@ function cxRun(){
 }
 function cxDn(n){return CXDISP[n]||n;}
 // 11/24 ユーザー: 計算結果を5つまで保存して、あとで見比べる(この端末のブラウザに保存)
-const CXSAVEN=10;   // 12/2 ユーザー: 5 → 10
+const CXSAVEN=10; const CXVER=(()=>{try{const s=document.currentScript&&document.currentScript.src; const m=s&&s.match(/[?&]v=([\w]+)/); return m?m[1]:'';}catch(e){return '';}})();   // 12/11 保存した結果に付けるページの版   // 12/2 ユーザー: 5 → 10
 function cxSaved(){ try{ const a=JSON.parse((localStorage.getItem("aniimo-cxsave")||"[]").split("森\uFF08植林地\uFF09").join("森(植林地)")); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function cxSaveSet(a){ try{ localStorage.setItem("aniimo-cxsave",JSON.stringify(a)); return true; }catch(e){ return false; } }
 function cxSum(lv,c){ const m=CXMETA[lv]||{}, p=[], S=t=>`<span>${t}</span>`; p.push(S(!c.sw&&c.ms?(c.msOwn?"使い切りOKのサブだけ":"時々切り替える"):c.sw?(+c.swMax?`こまめに切り替える(1台${c.swMax}つまで)`:"こまめに切り替える"):"切り替えない")); if(m.ev) p.push(c.slots?S(`イベント作物 スノーパイン${cxEv(c)[1]}枠・ちびショウガ${cxEv(c)[0]}枠`):S("イベント作物なし"));
@@ -663,13 +663,13 @@ function cxSum(lv,c){ const m=CXMETA[lv]||{}, p=[], S=t=>`<span>${t}</span>`; p.
   const ms=(c.must||[]).filter(Boolean); if(ms.length) p.push(S("必ず含める")+":"+ms.map(x=>S(esc(cxDn(x)))).join("・"));
   return p.join(" / "); }
 function cxSaveUI(){ const a=cxSaved(), cur=CX.res&&CX.res.key===cxKey()&&!CX.busy; let h="";
-  if(cur){ const done=a.some(x=>x.key===CX.res.key); h+=`<div class="cxsave">${done?`<span class="foot">この結果は保存済みです。</span>`:a.length>=CXSAVEN?`<span class="foot">保存は${CXSAVEN}件までです。下の一覧から消すと保存できます。</span>`:`<button type="button" class="cxbtn2" id="cx-save">この結果を保存して、あとで見比べる</button>`}</div>`; }
+  if(cur){ const same=a.find(x=>x.key===CX.res.key), done=!!same&&(CX.res.saved||(same.v||"")===CXVER); h+=`<div class="cxsave">${done?`<span class="foot">この結果は保存済みです。</span>`:(!same&&a.length>=CXSAVEN)?`<span class="foot">保存は${CXSAVEN}件までです。下の一覧から消すと保存できます。</span>`:`<button type="button" class="cxbtn2" id="cx-save">${same?"保存した結果を、この結果で上書きする":"この結果を保存して、あとで見比べる"}</button>`}</div>`; }
   if(a.length){ const best={}; for(const x of a) best[x.lv]=Math.max(best[x.lv]||0,x.o.coin||0);
     h+=`<details class="cxsaved"${CX.openSaved===false?"":" open"}><summary>保存した結果(${a.length}/${CXSAVEN})</summary><div class="tbl"><table><tr><th>Lv</th><th>コイン/日</th><th>占有アニモ</th><th>条件</th></tr>${a.map((x,i)=>`<tr${CX.res&&CX.res.key===x.key&&state.lv===x.lv?' class="cxnow"':""}><td>Lv.${esc(x.lv)}</td><td class="num"><b>約${Math.round(x.o.coin*1440/10000).toLocaleString()}万</b>${x.o.coin<best[x.lv]?`<br><span class="foot"><span>最大より</span> ${((x.o.coin/best[x.lv]-1)*100).toFixed(1)}%</span>`:""}</td><td class="num">${x.o.animo}体</td><td class="cxcond">${cxSum(x.lv,x.cond)}<br><span class="foot">${(d=>`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`)(new Date(x.t))}</span><div class="cxsvb"><button type="button" class="cxbtn2" data-cxshow="${i}">表示</button><button type="button" class="cxbtn2 cxdel" data-cxdel="${i}">削除</button></div></td></tr>`).join("")}</table></div><p class="foot" style="margin:6px 14px 10px">保存はこの端末のブラウザだけに残ります。「表示」を押すと、その条件と結果に切り替わります。</p></details>`; }
   return h; }
 document.getElementById("view").addEventListener("click",e=>{
-  if(e.target.id==="cx-save"&&CX.res){ const a=cxSaved(); if(a.length>=CXSAVEN) return; a.push({t:Date.now(),lv:state.lv,cond:JSON.parse(JSON.stringify(cxCond())),key:CX.res.key,o:CX.res.o}); if(!cxSaveSet(a)) CX.msg="保存できませんでした(ブラウザの保存領域がいっぱいか、使えない設定です)。"; CX.openSaved=true; render(); return; }
-  const sh=e.target.closest("[data-cxshow]"); if(sh){ const x=cxSaved()[+sh.dataset.cxshow]; if(!x) return; cxStop(); state.lv=x.lv; CX.cond[x.lv]=JSON.parse(JSON.stringify(x.cond)); CX.res={key:cxKey(),o:x.o,final:true}; CX.msg=""; CX.why=[]; CX.openSaved=true; const y0=(document.querySelector(".cxsaved")||sh).getBoundingClientRect().top; render(); const el=document.querySelector(".cxsaved"); if(el) window.scrollBy(0,el.getBoundingClientRect().top-y0); return; }   // 11/24 ユーザー: 表示で一番上に戻らない(保存した結果の一覧を同じ位置に残す)
+  if(e.target.id==="cx-save"&&CX.res){ const a=cxSaved(), ix=a.findIndex(x=>x.key===CX.res.key); if(ix<0&&a.length>=CXSAVEN) return; const nw={t:Date.now(),lv:state.lv,cond:JSON.parse(JSON.stringify(cxCond())),key:CX.res.key,o:CX.res.o,v:CXVER}; if(ix>=0) a[ix]=nw; else a.push(nw); if(!cxSaveSet(a)) CX.msg="保存できませんでした(ブラウザの保存領域がいっぱいか、使えない設定です)。"; CX.openSaved=true; render(); return; }
+  const sh=e.target.closest("[data-cxshow]"); if(sh){ const x=cxSaved()[+sh.dataset.cxshow]; if(!x) return; cxStop(); state.lv=x.lv; CX.cond[x.lv]=JSON.parse(JSON.stringify(x.cond)); CX.res={key:cxKey(),o:x.o,final:true,saved:true}; CX.msg=(x.v||"")===CXVER?"":"この結果は前のバージョンのページで計算したものです。「計算する」を押すと、今のページで計算し直せます。"; CX.why=[]; CX.openSaved=true; const y0=(document.querySelector(".cxsaved")||sh).getBoundingClientRect().top; render(); const el=document.querySelector(".cxsaved"); if(el) window.scrollBy(0,el.getBoundingClientRect().top-y0); return; }   // 11/24 ユーザー: 表示で一番上に戻らない(保存した結果の一覧を同じ位置に残す)
   const dl=e.target.closest("[data-cxdel]"); if(dl){ const a=cxSaved(); a.splice(+dl.dataset.cxdel,1); cxSaveSet(a); CX.openSaved=true; render(); return; }
 });
 document.getElementById("view").addEventListener("toggle",e=>{ if(e.target.classList&&e.target.classList.contains("cxsaved")) CX.openSaved=e.target.open; if(e.target.classList&&e.target.classList.contains("cxmore")) CX.openMore=e.target.open; },true);
