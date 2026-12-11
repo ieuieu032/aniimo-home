@@ -148,7 +148,7 @@ function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1)
     const n='n'+g.id, b=base(g);
     const hf=haulf(g);
     // 体数が同じなら、加工の空き時間と運搬の戦力が多い組み合わせを優先。11/9 ユーザー: 体数が減らなくても少しでも効率が上がるなら虹色を入れる(効率が全く同じときだけ虹色の少ないほう)
-    obj.push(`${num(100-(b+hf)+(g.special?0.001:0))} ${n}`);
+    obj.push(`${num(100-(b+hf)+(g.special?0.001:0)-0.00002*FIELD.reduce((s,k)=>s+((g.ab[k]||0)>=2?g.ab[k]:0),0))} ${n}`);   // 12/11 ユーザー: 草・土・水・闇もLvで作業時間が少し変わる → 同点ならLvの合計が大きいほう
     if(hf) add('haul',`+ ${num(hf)} ${n}`); gen.push(n); bounds.push(`0 <= ${n} <= ${Math.min(caps[g.key]??6,6)}`);
     add('cap'+g.id,`- ${num(margin(g)*b)} ${n}`);
     for(const f of FIELD) if((g.ab[f]||0)>=2){ add('f_'+f,`+ 1 ${n}`); if(!g.carry) add('nc_'+f,`+ 1 ${n}`); }
@@ -397,11 +397,13 @@ function render(){
     h+=`<div class="rows">`;
     const usedK=new Set(R.team.map(x=>x.g.key)); let AG=[], AC={}; try{ AG=buildGroups(DATA.animo,{special:state.sp}); AC=groupCaps(AG); }catch(e){}   // 12/11 代わりのアニモ
     const PROC_=["闇","風","火","クラフト","水","調香"], FLD_=["草","土","水","闇"];
+    const fs_=x=>FLD_.reduce((s,k)=>s+((x.ab[k]||0)>=2?x.ab[k]:0),0), fset_=x=>FLD_.filter(k=>(x.ab[k]||0)>=2).join(), hlv_=x=>x.hv?Math.min(x.hl||0,4):0;   // 12/11 同点だけ
     const altOf=t=>{ const g=t.g, used=new Set(t.use.map(u=>u[0])), out=[];
-      for(const a of AG){ if(a.key===g.key||usedK.has(a.key)||AC[a.key]===0) continue; if(a.carry!==g.carry||(a.hl||0)<(g.hl||0)) continue;   // 12/11 運搬Lvが同じか上だけ
-        if(FLD_.some(k=>(g.ab[k]||0)>0&&!((a.ab[k]||0)>0))) continue; if(PROC_.some(k=>used.has(k)&&(a.ab[k]||0)<(g.ab[k]||0))) continue;
-        out.push([REL.concat(["運搬"]).reduce((s,k)=>s+Math.abs((a.ab[k]||0)-(g.ab[k]||0)),0)+(a.special?10:0),a]); }
-      return out.sort((x,y)=>x[0]-y[0]).map(x=>x[1]); };
+      for(const a of AG){ if(a.key===g.key||usedK.has(a.key)||AC[a.key]===0) continue;
+        if(a.carry!==g.carry||hlv_(a)!==hlv_(g)||!!a.special!==!!g.special||isFarm(a)!==isFarm(g)) continue;
+        if(fset_(a)!==fset_(g)||fs_(a)!==fs_(g)) continue; if([...used].some(k=>Math.min(a.ab[k]||0,4)!==Math.min(g.ab[k]||0,4))) continue;
+        out.push(a); }
+      return out; };
     R.team.forEach((t,i)=>{
       const g=t.g; const abs=Object.entries(g.ab).map(([k,v])=>NM(k)+v).join("・");
       const uses=t.use.length?t.use.map(u=>`<span>${NM(u[0])} 約${u[1]}%:${u[2].map(x=>PERS[x]?NM(x)+`(${PERS[x]})`:NM(x)).join("・")}</span>`).join(""):'<span>加工はなし</span>';
