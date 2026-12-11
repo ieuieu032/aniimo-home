@@ -148,7 +148,7 @@ function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1)
     const n='n'+g.id, b=base(g);
     const hf=haulf(g);
     // 体数が同じなら、加工の空き時間と運搬の戦力が多い組み合わせを優先。11/9 ユーザー: 体数が減らなくても少しでも効率が上がるなら虹色を入れる(効率が全く同じときだけ虹色の少ないほう)
-    obj.push(`${num(100-(b+hf)+(g.special?0.001:0)-0.00002*FIELD.reduce((s,k)=>s+((g.ab[k]||0)>=2?g.ab[k]:0),0))} ${n}`);   // 12/11 ユーザー: 草・土・水・闇もLvで作業時間が少し変わる → 同点ならLvの合計が大きいほう
+    obj.push(`${num(100-(b+hf)+(g.special?0.000001:0)-0.00002*FIELD.reduce((s,k)=>s+((g.ab[k]||0)>=2?g.ab[k]:0),0))} ${n}`);   // 12/11 ユーザー: 草・土・水・闇もLvで作業時間が少し変わる → 同点ならLvの合計が大きいほう。12/11 ユーザー: これは虹色の少なさより優先(虹色の重みを 0.001→0.000001)
     if(hf) add('haul',`+ ${num(hf)} ${n}`); gen.push(n); bounds.push(`0 <= ${n} <= ${Math.min(caps[g.key]??6,6)}`);
     add('cap'+g.id,`- ${num(margin(g)*b)} ${n}`);
     for(const f of FIELD) if((g.ab[f]||0)>=2){ add('f_'+f,`+ 1 ${n}`); if(!g.carry) add('nc_'+f,`+ 1 ${n}`); }
