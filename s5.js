@@ -111,8 +111,8 @@ function buildGroups(animo,opt){
     const sp=(a.form==='虹色');   // 10/12 シーズン限定は普通のアニモと同じ扱い
     if(sp&&!opt.special) continue;
     if(!REL.some(x=>a.ab[x])) continue;
-    const hl=a.ab['運搬']||0, k=REL.map(x=>a.ab[x]||0).join(',')+'|'+(hl>=2?2:hl?1:0)+'|'+(sp?1:0);   // 11/4 運搬Lv.2以上を分ける
-    if(!G.has(k)) G.set(k,{members:[],species:[],ab:a.ab,carry:!!a.ab['運搬'],hv:hl>=2,special:sp});
+    const hl=a.ab['運搬']||0, k=REL.map(x=>a.ab[x]||0).join(',')+'|'+hl+'|'+(sp?1:0);   // 12/11 運搬Lvごとに分ける(1回に運べる数が違う)   // 11/4 運搬Lv.2以上を分ける
+    if(!G.has(k)) G.set(k,{members:[],species:[],ab:a.ab,carry:!!a.ab['運搬'],hv:hl>=2,hl,special:sp});
     const g=G.get(k); g.members.push(labelOf(a)); if(!g.species.includes(a.name)) g.species.push(a.name);
   }
   const arr=[...G.values()];
@@ -125,7 +125,7 @@ function buildGroups(animo,opt){
 const isFarm=g=>['草','闇','土','水'].some(k=>g.ab[k]);
 function base(g){const f=isFarm(g); return g.carry?(f?0.4:0.6):(f?0.5:0.9);}
 // 運搬の戦力として数える割合(加工に使わなかった残りに掛ける。両方持ちは畑・森の作業があるので7割)
-function haulf(g){return g.hv?(isFarm(g)?0.7:1.0):0;}   // 11/4 ユーザー: 運搬の戦力はLv.2以上だけ数える
+function haulf(g){return g.hv?(isFarm(g)?0.7:1.0)*({2:0.8,3:1.0,4:1.2}[Math.min(g.hl||3,4)]||1):0;}   // 12/11 ユーザー: 1回に運べる数 Lv2=80・Lv3=100・Lv4=120個 → Lv3 を1として重み付け   // 11/4 ユーザー: 運搬の戦力はLv.2以上だけ数える
 // 草・土・水・闇は各3体以上(土・草は運搬なしを1体ずつ)。運搬の戦力はLv.15 MAXで3.0体分(配置ごとの値は data の haul)
 const EXTRA={'木工台':1.2,'煙突鍛造炉':1.2};   // 12/9 ユーザー: 鉱山にも活力まかない飯を使うので鉱砂も木材と同じ1.2倍
 const MARGIN=1.0, FIELDMIN=3, NCFIELD=['草','土'], HAULDEF=3.0;
@@ -330,7 +330,8 @@ function rbFixBody(ra,fl,r){ const L=[];
 function groupCaps(groups){
   const caps={};
   for(const g of groups){
-    let c=state.excl.g[g.key]; if(c===undefined) c=6;
+    let c=state.excl.g[g.key]; if(c===undefined) for(const [k2,v2] of Object.entries(state.excl.g)){ const ms=k2.split('／'); if(g.members.every(m=>ms.includes(m))){ c=v2; break; } }   // 12/11 まとまりを運搬Lvで分けたので、前に外したまとまりも効くように
+    if(c===undefined) c=6;
     if(g.species.every(s=>state.excl.sp[s])) c=0;
     if(g.special&&state.rbm==='own') c=Math.min(c,g.species.reduce((t,s)=>t+(state.excl.sp[s]?0:(+(RBOWN2||state.rbown)[s]||0)),0));   // 12/2 固定枠に割り当てた分を引いた数
     if(g.special&&CXRBREM){ const es=CXRBREM.filter(e=>e.names.some(n=>g.species.includes(n))); if(es.length&&g.species.every(sp=>es.some(e=>e.names.includes(sp)))) c=Math.min(c,es.reduce((t,e)=>t+e.rem,0)); }
@@ -394,6 +395,13 @@ function render(){
     if(R.haulShort) h+=`<p class="status">運搬を持つアニモが足りないため、運搬の戦力が${R.haulShort.got.toFixed(1)}体分しかありません(目安は${R.haulShort.need.toFixed(1)}体分)。運搬持ちを足すと、畑・森の作業が遅れにくくなります。</p>`;
     if(R.ncMissing&&R.ncMissing.length) h+=`<p class="status">運搬を持たない${R.ncMissing.join('・')}持ちのアニモがいないため、収穫後の${R.ncMissing.map(f=>f==='土'?'耕し':'植え付け').join('・')}が遅れることがあります。</p>`;
     h+=`<div class="rows">`;
+    const usedK=new Set(R.team.map(x=>x.g.key)); let AG=[], AC={}; try{ AG=buildGroups(DATA.animo,{special:state.sp}); AC=groupCaps(AG); }catch(e){}   // 12/11 代わりのアニモ
+    const PROC_=["闇","風","火","クラフト","水","調香"], FLD_=["草","土","水","闇"];
+    const altOf=t=>{ const g=t.g, used=new Set(t.use.map(u=>u[0])), out=[];
+      for(const a of AG){ if(a.key===g.key||usedK.has(a.key)||AC[a.key]===0) continue; if(a.carry!==g.carry||(a.hl||0)<(g.hl||0)) continue;   // 12/11 運搬Lvが同じか上だけ
+        if(FLD_.some(k=>(g.ab[k]||0)>0&&!((a.ab[k]||0)>0))) continue; if(PROC_.some(k=>used.has(k)&&(a.ab[k]||0)<(g.ab[k]||0))) continue;
+        out.push([REL.concat(["運搬"]).reduce((s,k)=>s+Math.abs((a.ab[k]||0)-(g.ab[k]||0)),0)+(a.special?10:0),a]); }
+      return out.sort((x,y)=>x[0]-y[0]).map(x=>x[1]); };
     R.team.forEach((t,i)=>{
       const g=t.g; const abs=Object.entries(g.ab).map(([k,v])=>NM(k)+v).join("・");
       const uses=t.use.length?t.use.map(u=>`<span>${NM(u[0])} 約${u[1]}%:${u[2].map(x=>PERS[x]?NM(x)+`(${PERS[x]})`:NM(x)).join("・")}</span>`).join(""):'<span>加工はなし</span>';
@@ -406,7 +414,7 @@ function render(){
       const opts=[]; for(let c=t.n-1;c>=1;c--) opts.push(`<option value="${c}">${c}体しかいない</option>`);
       h+=`<div class="row"><div class="p"><span style="color:var(--muted);font-weight:500;font-size:.85em">${abs}${g.special?'・虹色':''}</span><br>${g.members.map(NMA).join("／")}</div><div class="n">${t.n}</div><div class="to">
         <div class="uses">${uses}</div>${persTxt&&!state.nomatch?`<div class="pers">${persTxt}</div>`:''}
-        <span class="sub">${field.length?`畑・森の作業(${field.map(NM).join("・")})も担当。`:''}${dup.length?`固定枠に置く${dup.map(NM).join("・")}とは別に必要。`:''}${g.members.length>1?'「／」のどれを置いても同じです。':''}</span>
+        <span class="sub">${field.length?`畑・森の作業(${field.map(NM).join("・")})も担当。`:''}${dup.length?`固定枠に置く${dup.map(NM).join("・")}とは別に必要。`:''}${g.members.length>1?'「／」のどれを置いても同じです。':''}</span>${(()=>{ const al=altOf(t); return al.length?`<div class="sub alt"><span>代わりに置いてもよい:</span> ${al.slice(0,6).map(a=>a.members.filter(m=>!(state.excl.sp||{})[m.split("(")[0]]).map(NMA).join("／")).join("・")}${al.length>6?` <span>ほか${al.length-6}種</span>`:''}</div>`:''; })()}
         <div class="acts"><button type="button" data-xg="${esc(g.key)}" data-cap="0">持っていない</button>${t.n>1?`<label>持っている数 <select data-capsel="${esc(g.key)}" id="cap-${i}"><option value="">${t.n}体以上いる</option>${opts.join("")}</select></label>`:''}</div>
       </div></div>`;
     });
