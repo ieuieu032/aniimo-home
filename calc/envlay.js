@@ -7,7 +7,7 @@
   //   ヒーターとクーラーが両方かかるのは1台ずつのときだけ(暖+凍=涼、猛+涼=暖、猛+凍・暖+涼=どの温度帯でもない)。物に要る温度帯と同じになればよい
   const ENVV = { 'H暖かい': [1, 0], 'H猛暑': [2, 0], 'C涼しい': [0, 1], 'C凍結': [0, 2] };
   function envOf(ts) { let h = 0, c = 0, nh = 0, nc = 0; for (const t of ts) { const v = ENVV[t]; if (!v) return NaN; if (v[0]) { h += v[0]; nh++; } else { c += v[1]; nc++; } }
-    if (nh && nc) return (nh === 1 && nc === 1) ? h - c : NaN; return nh ? Math.min(h, 2) : nc ? -Math.min(c, 2) : 0; }
+    if (nh && nc) return Math.max(-2, Math.min(2, h - c)); return nh ? Math.min(h, 2) : nc ? -Math.min(c, 2) : 0; }   // 12/14 ユーザー: ヒーターとクーラーが混ざるときも全部の合算(例: 猛暑+暖かい+涼しい=猛暑)。猛暑〜凍結に収める
   function envOk(ts, need) { const a = envOf(ts); return a !== 0 && a === envOf(need); }
   const RANGE = 18;
   function mkRng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }

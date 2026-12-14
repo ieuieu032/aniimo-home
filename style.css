@@ -393,3 +393,26 @@ body .controls{position:static}#lvmini{display:none!important}#view,#result,.mor
 .cxp .cxpl{margin:8px 0 6px;padding-left:1.6em}.cxp .cxpl li{margin:0 0 10px}.cxp .cxpl li.on{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:8px;padding:4px 6px}.cxp .cxpb{font-size:.88rem;color:var(--muted);margin:2px 0 4px}.cxp .cxpshow{font-size:.82rem;padding:4px 10px;min-height:32px}.cxp .cxpmust{font-size:.75rem}.cxp .cxpnow{color:var(--accent);font-weight:700}.cxp input#cxp-coin{font:inherit;font-size:.95rem;min-height:36px;width:11em;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 8px}.cxp .cxph2{margin:10px 0 4px}.cxp .cxpnowl{margin:4px 0 2px;padding-left:1.1em;font-size:.92rem}.cxp .cxpnowl li{margin:0 0 3px}.cxp #cxp-mode{width:auto;max-width:100%}.cxprest summary{cursor:pointer;font-size:.9rem;margin:6px 0}.cxprest li{font-size:.88rem;margin:0 0 6px}
 .cxflbtns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.cxflbtns .cxbtn2{font-size:.85rem;min-height:34px;padding:4px 12px}
 #view #cx-evA,#view #cx-evB{width:11em;flex:none}#view .cxevrow label{padding-left:1em}#view .cxevh{margin-bottom:2px}
+
+/* 12/13 農業の手厚さ(アニモ編成の欄) */
+.farmrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 12px}
+.farmlab{font-weight:700;font-size:.92rem}
+.farmrow .seg button{padding:5px 12px;font-size:.85rem}
+
+/* 12/14 条件の切り替えを1行に(説明は ⓘ) */
+.swrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px}
+.swrow .swlbl{margin:0;min-width:8.5em;font-size:.82rem}
+.swrow .seg{margin:0!important}
+/* 12/14 森・畑は数を品名の左に */
+.row.lead{grid-template-columns:3.2em minmax(9em,1.1fr) 2fr}
+.row.lead:has(> .to:empty){grid-template-columns:3.2em 1fr}
+@media (max-width:560px){.row.lead,.row.lead:has(> .to:empty){grid-template-columns:auto 1fr}.row.lead .n{min-width:2.4em}}
+/* 12/14 読点を名前と同じ行に */
+.nw{white-space:nowrap}
+/* 12/14 使い方の見本は押せない見た目に */
+.gfig{position:relative}
+.gfiglbl{position:absolute;top:6px;right:8px;z-index:1;font-size:.7rem;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:1px 7px;border-radius:999px;line-height:1.4}
+.gfig .seg button[aria-pressed="true"]{filter:grayscale(.55);opacity:.8}
+.gfig .seg,.gfig .rows{opacity:.92}
+/* 12/14 PC でチェックボックスの間をあける */
+#tm-view label.toggle{margin-right:20px}
