@@ -76,7 +76,7 @@ function make(TC) {
       res.push({ fac: f + (['潮の砂城', 'ヒーター', 'クーラー'].includes(f) ? '(' + r.p + ')' : ''), req, n: k, c: (f === '星降るハンモック' && r.p === '金粉の傘') ? ['ゼニマクラ'] : (f === '潮の砂城' && r.p === 'ソフトクリーム') ? (/虹色/.test(req) ? ['ジュレリーナ'] : ['ジェリーギョ', 'ジュレリーナ', 'ジュレジュレ']) : [] });   // 11/24 金粉の傘はゼニマクラ専用
     }
     const fx = [];
-    for (const r of res) { const l = fx[fx.length - 1]; if (l && l.fac === r.fac && l.req === r.req) { l.n += r.n; continue; } fx.push(Object.assign({}, r)); }
+    for (const r of res) { const l = fx[fx.length - 1]; if (l && l.fac === r.fac && l.req === r.req && JSON.stringify(l.c) === JSON.stringify(r.c)) { l.n += r.n; continue; } fx.push(Object.assign({}, r)); }
     return fx;
   }
   function conv(lv, o) {
@@ -267,6 +267,7 @@ function fixedSpec(row){
   if(f.startsWith('鉱山')) return {ab:'土',L:3};
   if(f.startsWith('井戸')) return {ab:'水',L:3};
   if(f.includes('真珠')) return {ab:'遊び',L:3,names:['ステラナイト']};
+  if(f.includes('ソフトクリーム')) return {ab:'遊び',L:3,names:['ジュレリーナ','ジュレジュレ']};   // 12/20 ソフトクリーム(Lv.22〜)はジェリーギョ族(ジェリーギョは遊びLv1なので出さない)
   if(f.startsWith('潮の砂城')) return {ab:'遊び',L:3,names:['パンパンタ','ピョピョタ']};
   if(f.startsWith('ミツドリハウス')) return {ab:'遊び',L:3,names:['アロマドリ']};
   if(f.startsWith('星降るハンモック')) return {ab:'遊び',L:3,names:[(row.c||[]).some(x=>/ゼニマクラ/.test(x))?'ゼニマクラ':'ステラメイジ']};   // 11/24 金粉の傘はゼニマクラ専用

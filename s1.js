@@ -245,7 +245,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1217e"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=991cd73"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
@@ -559,7 +559,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1217e")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=991cd73")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -644,14 +644,14 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1217e"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=991cd73"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
       if(d.type==="step"){if(CX.envchk){CX.envchk=false; render();} CX.n=d.n; if(d.p!==undefined) CX.p=Math.max(CX.p||0,d.p); CX.lastT=Date.now(); cxTick(); return;}
-      if(d.type==="final"){cxFreeW(); try{ d.o=JSON.parse(JSON.stringify(d.o).split("森\uFF08植林地\uFF09").join("森(植林地)")); }catch(e){} CX.res={key:CX.key,o:d.o,final:true,tl:!!d.tl,long:!!CX.runLong}; CX.busy=false; clearInterval(CX.tm); CX.msg=`計算が終わりました(${(d.ms/1000).toFixed(1)}秒)。`; render(); return;}
-      cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.why=d.type==="none"?(d.why||[]):[]; CX.msg=(d.type==="none"&&d.env)?"ヒーター・クーラーを、ほかの設備の範囲にかけずに並べられる配置が見つかりませんでした。条件を変えてください。":(d.type==="none"&&d.occMin)?`この条件では配置が組めませんでした。この条件なら、占有アニモは${d.occMin}体から組めます。`:d.type==="none"?(cxCond().occ!==undefined&&cxCond().occ!==""&&!(d.why||[]).length?"この条件では配置が組めませんでした。占有アニモの上限を増やしてください。":(CXMETA[state.lv].ev&&cxCond().slots>0&&(cxCond().dev||{}).lamp===0)?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":cxMoreChanged(cxCond())?"この条件では配置が組めませんでした。その他の条件で施設を減らしすぎていないか確かめてください(食料を作る畑なども要ります)。":"この条件では配置が組めませんでした。条件を変えてください。"):"計算できませんでした: "+d.err; render();};
-    CX.w.onerror=e=>{cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.msg="計算できませんでした(計算の部品を読み込めません)。"; render();}; }
+      if(d.type==="final"){cxGA(d.tl?"完了(時間の上限)":"完了"); cxFreeW(); try{ d.o=JSON.parse(JSON.stringify(d.o).split("森\uFF08植林地\uFF09").join("森(植林地)")); }catch(e){} CX.res={key:CX.key,o:d.o,final:true,tl:!!d.tl,long:!!CX.runLong}; CX.busy=false; clearInterval(CX.tm); CX.msg=`計算が終わりました(${(d.ms/1000).toFixed(1)}秒)。`; render(); return;}
+      cxGA(d.type==="none"?"組めない":"エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.why=d.type==="none"?(d.why||[]):[]; CX.msg=(d.type==="none"&&d.env)?"ヒーター・クーラーを、ほかの設備の範囲にかけずに並べられる配置が見つかりませんでした。条件を変えてください。":(d.type==="none"&&d.occMin)?`この条件では配置が組めませんでした。この条件なら、占有アニモは${d.occMin}体から組めます。`:d.type==="none"?(cxCond().occ!==undefined&&cxCond().occ!==""&&!(d.why||[]).length?"この条件では配置が組めませんでした。占有アニモの上限を増やしてください。":(CXMETA[state.lv].ev&&cxCond().slots>0&&(cxCond().dev||{}).lamp===0)?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":cxMoreChanged(cxCond())?"この条件では配置が組めませんでした。その他の条件で施設を減らしすぎていないか確かめてください(食料を作る畑なども要ります)。":"この条件では配置が組めませんでした。条件を変えてください。"):"計算できませんでした: "+d.err; render();};
+    CX.w.onerror=e=>{cxGA("エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.msg="計算できませんでした(計算の部品を読み込めません)。"; render();}; }
   CX.id++; CX.key=key; CX.busy=true; CX.envchk=false; CX.ownIt=undefined; CX.ownBase=0; CX.ownMode=(()=>{try{const c=cxCond(); return !!(c&&!c.sw&&c.ms&&c.msOwn);}catch(e){return false;}})(); CX.res=null; CX.msg=""; CX.why=[]; CX.t0=Date.now(); CX.n=0; CX.p=0; CX.lastT=Date.now(); CX.pShow=0; CX.envT0=0; CX.phase=""; clearInterval(CX.tm);
   CX.tm=setInterval(()=>{cxTick();},1000); render();
   CX.w.postMessage({id:CX.id, lv:+lv, cond});
@@ -680,7 +680,8 @@ document.getElementById("view").addEventListener("click",e=>{
 });
 document.getElementById("view").addEventListener("toggle",e=>{ if(e.target.classList&&e.target.classList.contains("cxsaved")) CX.openSaved=e.target.open; if(e.target.classList&&e.target.classList.contains("cxmore")) CX.openMore=e.target.open; },true);
 document.getElementById("view").addEventListener("click",e=>{ if(e.target.id!=="cx-morereset") return; const c=cxCond(), m=CXMETA[state.lv]; c.fl={}; c.dev={}; c.tp={}; c.sp=Object.fromEntries(m.sp.map(n=>[n,true])); CX.shareMsg=""; render(); });
-function cxStop(){ if(!CX.busy) return; try{CX.w.terminate();}catch(e){} CX.w=null; CX.busy=false; clearInterval(CX.tm); CX.msg="条件が変わったので計算を止めました。「計算する」でやり直してください。"; }
+function cxGA(r){ try{ if(window.cxTrack) window.cxTrack(r,Date.now()-CX.t0,CX.id); }catch(e){} }   // 12/20 計算の終わり方の計測(index.html)
+function cxStop(r){ if(!CX.busy) return; cxGA(r||"条件を変えた"); try{CX.w.terminate();}catch(e){} CX.w=null; CX.busy=false; clearInterval(CX.tm); CX.msg="条件が変わったので計算を止めました。「計算する」でやり直してください。"; }
 // 11/25 ユーザー: 選んだ条件をほかの人に共有するリンク(#cx=…)。開いた人の画面に条件が入り、計算は開いた人が押す
 let CXSHARE=null; try{ const h=String(location.hash||""); if(h.startsWith("#cx=")){ const b=h.slice(4).replace(/-/g,"+").replace(/_/g,"/"); CXSHARE=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b+"===".slice((b.length+3)%4)),ch=>ch.charCodeAt(0)))); } }catch(e){ CXSHARE=null; }
 function cxShareUrl(){ const c=cxCond(), d=cxDefault(state.lv), o={}; for(const k in c){ if(k==="must"){ const m=c.must.filter(Boolean); if(m.length) o.must=m; continue; } if(k==="own"){ const w={}; for(const it in c.own){ const t={}; for(const x in c.own[it]) if(c.own[it][x]) t[x]=true; if(Object.keys(t).length) w[it]=t; } if(Object.keys(w).length) o.own=w; continue; } if(c[k]&&typeof c[k]==="object"){ const t={}; for(const x in c[k]) if(JSON.stringify(c[k][x])!==JSON.stringify((d[k]||{})[x])) t[x]=c[k][x]; if(Object.keys(t).length) o[k]=t; } else if(JSON.stringify(c[k])!==JSON.stringify(d[k])) o[k]=c[k]; }   // 初期値と同じものは入れない(リンクを短く)
@@ -726,7 +727,7 @@ function render(){
   cxPanel(); cxToggle();
   cxKeep();
 }
-document.getElementById("view").addEventListener("click",e=>{const b=e.target.closest("[data-cx]"); if(b){state.cx=b.dataset.cx==="1"; render(); return;} const w=e.target.closest("[data-cxsw]"); if(w){cxCond().sw=w.dataset.cxsw==="1"; render(); return;} if(e.target.closest("#cx-stop")){ cxStop(); CX.msg="計算を止めました。"; render(); return; } if(e.target.closest("#cx-go")) cxRun();});
+document.getElementById("view").addEventListener("click",e=>{const b=e.target.closest("[data-cx]"); if(b){state.cx=b.dataset.cx==="1"; render(); return;} const w=e.target.closest("[data-cxsw]"); if(w){cxCond().sw=w.dataset.cxsw==="1"; render(); return;} if(e.target.closest("#cx-stop")){ cxStop("止めた"); CX.msg="計算を止めました。"; render(); return; } if(e.target.closest("#cx-go")) cxRun();});
 // 11/24 ユーザー: 必ず含める品物を名前で探す。ひらがな/カタカナ・全角/半角・記号の違いは無視、漢字は読みでも探せる
 const CXYOMI={"高麗人参":"こうらいにんじん","深層湧水":"しんそうゆうすい","雪解け":"ゆきどけ","冷泉":"れいせん","天然鉱泉":"てんねんこうせん","鉱泉":"こうせん","流銀泉石":"りゅうぎんせんせき","水磨き石":"みずみがきいし","石英鉱石":"せきえいこうせき","銀鉱石":"ぎんこうせき","銅鉱石":"どうこうせき","結晶塵":"けっしょうじん","宝石":"ほうせき","石けん":"せっけん","精製":"せいせい","小麦粉":"こむぎこ","小麦茶":"むぎちゃ","小麦":"こむぎ","麦芽糖":"ばくがとう","上級":"じょうきゅう","乾燥":"かんそう","滋養":"じよう","白がゆ":"しろがゆ","米粉":"こめこ","米酢":"こめず","玄米茶":"げんまいちゃ","米":"こめ","桜花":"おうか","桜":"さくら","塩漬け":"しおづけ","塩焼き":"しおやき","海塩":"かいえん","塩":"しお","砂糖漬け":"さとうづけ","氷砂糖":"こおりざとう","砂糖":"さとう","シロップ漬け":"しろっぷづけ","醤油":"しょうゆ","焼き甘栗":"やきあまぐり","焼き大豆":"やきだいず","大豆":"だいず","豆腐":"とうふ","干し":"ほし","栗餡":"くりあん","綿布":"めんぷ","綿糸":"めんし","綿花":"めんか","染色された":"せんしょくされた","染料":"せんりょう","毛糸":"けいと","羊毛":"ようもう","生地":"きじ","麻":"あさ","繊維":"せんい","縄":"なわ","真珠":"しんじゅ","貝殻":"かいがら","工芸品":"こうげいひん","陶器":"とうき","磁器":"じき","粘土":"ねんど","岩石":"がんせき","竹かご":"たけかご","竹線香":"たけせんこう","竹":"たけ","木彫り":"きぼり","草編み":"くさあみ","玩具":"おもちゃ","生け花":"いけばな","花束":"はなたば","花びら":"はなびら","お花":"おはな","花":"はな","香晶":"こうしょう","香り":"かおり","調合香水":"ちょうごうこうすい","金粉":"きんぷん","銀粉":"ぎんぷん","鱗粉":"りんぷん","粉":"こ","傘":"かさ","風鈴":"ふうりん","追憶":"ついおく","提灯":"ちょうちん","実入り":"みいり","実":"み","菓子":"かし","飴":"あめ","甘酒":"あまざけ","粥":"かゆ","酢":"す","入り":"いり","葡萄":"ぶどう","香る":"かおる","大根":"だいこん","椒":"しょう","星":"ほし","天然ゴム":"てんねんごむ","井戸水":"いどみず","清水":"しみず","人参":"にんじん","高級":"こうきゅう","結晶":"けっしょう","焼き":"やき","茶":"ちゃ","生":"なま"};
 const CXYK=Object.keys(CXYOMI).sort((a,b)=>b.length-a.length);

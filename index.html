@@ -24,19 +24,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=fc1217e">
+<link rel="stylesheet" href="style.css?v=991cd73">
 <style>body{background:#F1F5F0}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body{background:#131A16}}:root[data-theme="dark"] body{background:#131A16}</style>
 </head>
 <body>
 <div id="pre" class="wrap"><h1>アニモ(Aniimo) ホーム配置早見表</h1><p>アニモ(Aniimo)のホーム(モーターホーム・キャンパー)で、キャンパーLvごとにホームコインが一番増える配置をまとめた早見表です。森(植林地)・畑に植えるもの、鉱山・井戸・潮の砂城などアニモを占有する施設、加工施設のレシピ、おすすめのアニモ編成まで、キャンパーLv.2〜22に対応しています。</p><p>施設のLvや持っている虹色フォームのアニモに合わせて「自分の条件で計算」したり、施設を買う・Lvを上げる順番を調べたりもできます。期間限定イベントの作物にも対応。</p><p>日本語 / English / Español / 한국어 / 简体中文 / 繁體中文</p><p>このページは JavaScript で動きます。表示されないときは JavaScript を有効にしてください。</p></div>
-<script src="p0.js?v=fc1217e"></script>
+<script src="p0.js?v=991cd73"></script>
 <script>(function(){var e=document.getElementById("pre");if(e)e.parentNode.removeChild(e);})();</script>
-<script src="s1.js?v=fc1217e"></script>
-<script src="s2.js?v=fc1217e"></script>
-<script src="s3.js?v=fc1217e"></script>
-<script src="s4.js?v=fc1217e"></script>
-<script src="s5.js?v=fc1217e"></script>
-<script src="s6.js?v=fc1217e"></script>
+<script src="s1.js?v=991cd73"></script>
+<script src="s2.js?v=991cd73"></script>
+<script src="s3.js?v=991cd73"></script>
+<script src="s4.js?v=991cd73"></script>
+<script src="s5.js?v=991cd73"></script>
+<script src="s6.js?v=991cd73"></script>
 <script>
 // GA のイベント: 見ている配置(Lv・切り替え)、言語、自分の条件で計算、アニモ編成の操作
 (function(){
@@ -49,7 +49,7 @@
   const v=document.getElementById("view"); if(v){new MutationObserver(onView).observe(v,{childList:true}); onView();}
   document.addEventListener("click",e=>{const t=e.target; if(!t.closest) return; const S=st()||{};
     if(t.closest("#cx-go")){ let c={}; try{c=cxCond()||{};}catch(_){}   // 12/3 ユーザー: 選ばれた条件も見られるように
-      const sw=!c.sw?"切り替えない":c.ms&&c.msOwn?"使い切りOKのサブだけ":c.ms?"時々切り替える":"こまめに切り替える";
+      const sw=c.sw?"こまめに切り替える":c.ms?(c.msOwn?"使い切りOKのサブだけ":"時々切り替える"):"切り替えない";   // 12/20 時々切り替える・使い切りOK が「切り替えない」で送られていた
       const rb=Object.values(c.rb||{}).reduce((a,b)=>a+(+b||0),0)+(+c.prb||0);
       let ex=0; try{ex=CXLONG()?1:0;}catch(_){}
       let ev=""; try{ev=cxEv(c).join("/");}catch(_){}
@@ -59,6 +59,18 @@
     else if(t.closest("#cx-flprev")) send("fac_prev_level",{lv:String(S.lv)});
     else if(t.closest("#tm-view [data-xg]")) send("team_exclude",{lv:String(S.lv)});});
   document.addEventListener("change",e=>{const t=e.target; if(t.id==="lang-sel") send("language",{lang:t.value}); else if(t.id==="sp-toggle") send("team_prismana",{on:t.checked?"1":"0"});});
+  // 12/20 自分の条件で計算: どの条件を変えたか(1回の訪問で同じ項目は1回だけ)・計算の終わり方
+  const CXI={"cx-sw":"レシピの切り替え","cx-swmax":"切り替えの数","cx-slots":"イベント作物","cx-evA":"イベント作物","cx-evB":"イベント作物","cx-occ":"固定枠の上限","cx-has":"固定枠の上限","cx-prb":"虹色","cx-human":"放置作業","cx-long":"最大まで正確に","cx-pl":"発電ポール","cx-flprev":"施設のLv","cx-flmax":"施設のLv","cx-morereset":"その他を元に戻す"};
+  const CXD={cxrb:"虹色",cxsp:"未解放レシピ",cxtp:"ツールパック",hum2:"放置作業",cxdev:"環境設備",cxflu:"施設のLv",cxflc:"施設のLv",cxmust:"必ず含める",cxown:"必ず含める",cxpick:"必ず含める",cxclr:"必ず含める",cxsw:"レシピの切り替え"};
+  const seen={};
+  function cxItem(t){ const b=t.closest&&t.closest("button,input,select"); if(!b) return ""; if(CXI[b.id]) return CXI[b.id]; for(const k in CXD) if(b.dataset[k]!==undefined) return CXD[k]; return ""; }
+  function cxChange(e){ const S=st(); if(!S||!S.cx) return; const b=e.target.closest&&e.target.closest("button,input,select"); if(!b||(e.type==="click")!==(b.tagName==="BUTTON")) return;
+    const n=cxItem(b); if(!n||seen[n]) return; seen[n]=1; send("cx_change",{lv:String(S.lv),cx_item:n}); }
+  if(v){ v.addEventListener("change",cxChange,true); v.addEventListener("click",cxChange,true); }
+  let endId=null;
+  window.cxTrack=function(r,ms,id){ if(endId===id) return; endId=id; const S=st()||{}, t=ms/1000; let lv=S.lv; try{lv=CX.key.split("|")[0]||lv;}catch(_){}
+    send("custom_calc_end",{lv:String(lv),cx_result:r,cx_time:t<10?"10秒未満":t<30?"10〜30秒":t<60?"30〜60秒":t<180?"1〜3分":"3分以上"}); };
+  addEventListener("pagehide",()=>{ try{ if(CX.busy) window.cxTrack("計算中に離れた",Date.now()-CX.t0,CX.id); }catch(_){} });
 })();
 </script>
 </body>
