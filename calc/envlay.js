@@ -239,19 +239,77 @@
     }
     return { ok: false, how: 'pair' };
   }
+  // 12/23 図が見つからないときの組み立て方: 重なる2台とそれを使う物を1つのまとまりに(2台の位置関係を全部試す)、ほかの設備は別のまとまりにして、互いの範囲がかからない所まで寄せて並べる
+  function compose(H, devs, groups, opt) {
+    opt = opt || {}; const t0 = Date.now(), lim = opt.maxMs || 40000;
+    const combos = [...new Set(groups.filter(g => g.need.length > 1).map(g => g.need.slice().sort().join('|')))]; if (combos.length !== 1) return null;
+    const [ta, tb] = combos[0].split('|'), mds = new Set([ta, tb]);
+    const gIn = groups.filter(g => g.need.every(t => mds.has(t))), gOut = groups.filter(g => !g.need.every(t => mds.has(t)));
+    const dIn = devs.filter(d => mds.has(d.t)), dOut = devs.filter(d => !mds.has(d.t));
+    if (gOut.some(g => g.need.some(t => mds.has(t))) ) return null;
+    const ia = dIn.findIndex(d => d.t === ta), ib = dIn.findIndex(d => d.t === tb); if (ia < 0 || ib < 0) return null; const rest = dIn.filter((d, i) => i !== ia && i !== ib);   // 3台目からは離して解いて、あとで寄せる
+    const span = (D, its) => { let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity; const x = (p, q, w) => { a = Math.min(a, p); b = Math.min(b, q); c = Math.max(c, p + w); e = Math.max(e, q + w); }; for (const q of D) x(q.x, q.y, q.w); for (const q of its) x(q.x, q.y, q.s); return [a, b, c - a, e - b]; };
+    const score = b => Math.max(b[2], b[3]) ** 2 + b[2] * b[3] * 0.2;
+    let A = null, found = 0;
+    for (let dx = 0; dx <= 34 && found < 6; dx += 2) for (let dy = 0; dy <= dx && found < 6; dy += 2) {
+      if (Date.now() - t0 > lim) break;
+      const P = devAt(dIn[ia], 0, 0), Q = devAt(dIn[ib], dx, dy);
+      if (!(P.x + P.w <= Q.x || Q.x + Q.w <= P.x || P.y + P.w <= Q.y || Q.y + Q.w <= P.y)) continue;
+      const D = [P, Q], items = solveFixed(H, D.concat(rest.map((d, k) => devAt(d, 80 * (k + 1), 0))), gIn, opt.each || 3); if (!items) continue;
+      found++; const sc = score(span(D, items.filter(i => i.x < 60))); if (!A || sc < A.sc) A = { D, items, sc };
+    }
+    if (!A) return null;
+    let D = A.D, items = A.items; const cl = [];
+    if (rest.length) { rest.forEach((d, k) => { const X = 80 * (k + 1), its = items.filter(i => Math.abs(i.x - X) < 40); if (its.length) cl.push({ devs: [devAt(d, X, 0)], items: its }); }); items = items.filter(i => i.x < 40); }
+    else items = tidy(A.D, gIn, A.items);
+    if (dOut.length) {
+      const B0 = gOut.length ? solveMIP(H, dOut, gOut, { ms: 3000, maxMs: 8000, enough: 6, seed: 77 }) : { devs: dOut.map((d, k) => devAt(d, k * (RANGE + 2), 0)), items: [] }; if (!B0) return null; cl.push(B0);
+    }
+    for (const B of cl) {
+      const hit = (it, d) => !(it.x + it.s - 1 < d.r[0] || d.r[2] < it.x || it.y + it.s - 1 < d.r[1] || d.r[3] < it.y);
+      const box = (o, w) => [o.x, o.y, w], lap = (p, q) => !(p[0] + p[2] <= q[0] || q[0] + q[2] <= p[0] || p[1] + p[2] <= q[1] || q[1] + q[2] <= p[1]);
+      const sA = span(D, items), sB = span(B.devs, B.items); let best = null;
+      const mv = (ox, oy) => ({ D: B.devs.map(d => Object.assign({}, d, { x: d.x + ox, y: d.y + oy, r: [d.r[0] + ox, d.r[1] + oy, d.r[2] + ox, d.r[3] + oy] })), I: B.items.map(i => Object.assign({}, i, { x: i.x + ox, y: i.y + oy })) });
+      for (let oy = sA[1] - sB[1] - sB[3] - 20; oy <= sA[1] - sB[1] + sA[3] + 20; oy += 2) for (let ox = sA[0] - sB[0] - sB[2] - 20; ox <= sA[0] - sB[0] + sA[2] + 20; ox += 2) {
+        const x0 = Math.min(sA[0], sB[0] + ox), y0 = Math.min(sA[1], sB[1] + oy), b = [x0, y0, Math.max(sA[0] + sA[2], sB[0] + ox + sB[2]) - x0, Math.max(sA[1] + sA[3], sB[1] + oy + sB[3]) - y0], sc = score(b);
+        if (best && sc >= best.sc) continue; const m = mv(ox, oy);
+        if (m.I.some(i => D.some(d => hit(i, d))) || items.some(i => m.D.some(d => hit(i, d)))) continue;
+        const pa = D.map(d => box(d, d.w)).concat(items.map(i => box(i, i.s))), pb = m.D.map(d => box(d, d.w)).concat(m.I.map(i => box(i, i.s)));
+        if (pa.some(p => pb.some(q => lap(p, q)))) continue; best = { sc, m };
+      }
+      if (!best) return null; D = D.concat(best.m.D); items = items.concat(best.m.I);
+    }
+    if (!groups.every(g => { const its = items.filter(i => i.key === g.key); return its.length === g.n && its.every(i => envOk(D.filter(d => !(i.x + i.s - 1 < d.r[0] || d.r[2] < i.x || i.y + i.s - 1 < d.r[1] || d.r[3] < i.y)).map(d => d.t), g.need)); })) return null;
+    return { devs: D, items, box: span(D, items), n: 1, ms: Date.now() - t0 };
+  }
   // 11/29 入らなかった組み合わせを、入らないままで減らせるだけ減らす(除く範囲を広げて、解き直しの回数を減らす)
   function shrink(H, sp, opt) {
-    const n = sp.groups.map(g => g.n), t0 = Date.now(), lim = (opt && opt.maxMs) || 90000;
+    const n = sp.groups.map(g => g.n), t0 = Date.now(), lim = (opt && opt.maxMs) || 60000;
     const bad = arr => { const gs = sp.groups.map((g, i) => Object.assign({}, g, { n: arr[i] })).filter(g => g.n > 0);
       if (!gs.some(g => g.need.length > 1)) return false; return !check(H, sp.devs, gs, { ms: 800, each: 2 }).ok; };
-    for (let i = 0; i < n.length; i++) {
-      let lo = 0, hi = n[i];   // hi は入らない、lo-1 まで調べる
+    let devs = sp.cut.devs;
+    if (opt && opt.how === 'pair') {   // 12/23 重なる2台が原因とわかっているとき: ほかの設備と、それを使う物は関係ないので最初から外す(前は外さず、関係ない設備を1台足した同じ置き方をまた試していた)
+      const md = new Set([].concat(...sp.groups.filter(g => g.need.length > 1).map(g => g.need)));
+      sp.groups.forEach((g, i) => { if (!g.need.every(t => md.has(t))) n[i] = 0; }); devs = devs.filter(d => !DEVV[d[0]] || md.has(DEVV[d[0]][0])); }
+    // 先に「1種類まるごと外しても入らないか」を調べ(効き目が大きい)、残った時間で数を減らす
+    for (let i = 0; i < n.length && Date.now() - t0 < lim; i++) if (n[i] > 0) { const a = n.slice(); a[i] = 0; if (bad(a)) n[i] = 0; }
+    for (let i = 0; i < n.length; i++) if (n[i] > 1) {
+      let lo = 1, hi = n[i];   // hi は入らない、lo-1 までは入る
       while (lo < hi && Date.now() - t0 < lim) { const mid = Math.floor((lo + hi) / 2); const a = n.slice(); a[i] = mid; if (bad(a)) hi = mid; else lo = mid + 1; }
       n[i] = hi;
     }
-    return { ys: sp.cut.ys.map((y, i) => [y[0], n[i]]).filter(y => y[1] > 0), devs: sp.cut.devs };
+    return { ys: sp.cut.ys.map((y, i) => [y[0], n[i]]).filter(y => y[1] > 0), devs };
   }
-  const api = { solve, solveMIP, check, shrink, specFromX, RANGE };
+  // 12/23 calc.js の envTab の表で除ける組み合わせか
+  function tabHit(sp) {
+    const cnt = t => sp.devs.filter(d => d.t === t).length, sum = (f) => sp.groups.filter(f).reduce((a, g) => a + g.n, 0), T = [13, 7, 3, 1, 0];
+    for (const [a, b] of [['H暖かい', 'C凍結'], ['H猛暑', 'C涼しい']]) { const both = g => g.need.length > 1 && g.need.includes(a) && g.need.includes(b);
+      const s = sum(g => both(g) && g.s !== 8); if (!s || !cnt(a) || !cnt(b)) continue;
+      for (const [x, o] of [[a, b], [b, a]]) { if (cnt(x) !== 1) continue; const n = sum(g => g.s === 8 && g.need.length === 1 && g.need[0] === x); if (n < 8) continue;
+        if (n > 12 || (n === 12 && s > 0) || (cnt(o) === 1 && s > T[n - 8])) return true; } }
+    return false;
+  }
+  const api = { tabHit, solve, solveMIP, compose, check, shrink, specFromX, RANGE };
   // 11/29 入らない組み合わせを先に除く式(envlay/cuts.js → validate_cuts.js: 2マス単位で全部の位置関係、上位5つとその±1を1マス単位で確かめて上げた値)。calc.js が使う
   root.ENV_PAIR_CUTS = [{"c": {"B:8": 0.2, "B:10": 0.4, "AB:10": 0.4}, "t": 3.2}, {"c": {"A:10": 0.4, "AB:8": 0.2, "AB:10": 0.4}, "t": 3.2}, {"c": {"AB:8": 0.5, "AB:10": 0.5}, "t": 5}, {"c": {"B:10": 0.625, "AB:8": 0.375}, "t": 5.125}, {"c": {"B:8": 0.286, "AB:8": 0.286, "AB:10": 0.429}, "t": 3.718}, {"c": {"A:8": 0.256, "A:10": 0.462, "AB:8": 0.282}, "t": 3.898}, {"c": {"B:4": 0.097, "AB:8": 0.435, "AB:10": 0.468}, "t": 4.616}, {"c": {"AB:4": 0.2, "AB:8": 0.4, "AB:10": 0.4}, "t": 5.6}, {"c": {"B:10": 0.348, "AB:4": 0.189, "AB:8": 0.462}, "t": 6.63}, {"c": {"B:8": 0.185, "B:10": 0.37, "AB:4": 0.148, "AB:8": 0.296}, "t": 5.106}, {"c": {"AB:4": 1}, "t": 24}, {"c": {"AB:4": 0.5, "AB:10": 0.5}, "t": 12}, {"c": {"B:8": 0.297, "B:10": 0.486, "AB:4": 0.216}, "t": 7.182}, {"c": {"B:8": 0.792, "AB:4": 0.208}, "t": 9.912}, {"c": {"B:4": 0.143, "AB:4": 0.143, "AB:8": 0.286, "AB:10": 0.429}, "t": 5.291}, {"c": {"B:4": 0.222, "B:10": 0.222, "AB:4": 0.222, "AB:8": 0.333}, "t": 7.326}, {"c": {"B:4": 0.235, "AB:4": 0.324, "AB:10": 0.441}, "t": 9.684}, {"c": {"B:4": 0.5, "AB:4": 0.5}, "t": 16}, {"c": {"B:10": 0.4, "AB:8": 0.2, "AB:10": 0.4}, "t": 3.2}, {"c": {"B:8": 0.385, "AB:10": 0.615}, "t": 5.08}, {"c": {"A:8": 0.242, "A:10": 0.485, "AB:8": 0.273}, "t": 3.941}, {"c": {"A:8": 0.385, "AB:10": 0.615}, "t": 5.08}, {"c": {"B:10": 0.455, "AB:8": 0.273, "AB:10": 0.273}, "t": 3.731}, {"c": {"B:8": 0.333, "B:10": 0.333, "AB:8": 0.333}, "t": 3.996}, {"c": {"AB:4": 0.156, "AB:8": 0.375, "AB:10": 0.469}, "t": 5.374}, {"c": {"B:4": 0.094, "B:8": 0.189, "B:10": 0.208, "AB:10": 0.509}, "t": 4.317}, {"c": {"AB:4": 0.167, "AB:8": 0.333, "AB:10": 0.5}, "t": 5.505}, {"c": {"B:10": 0.118, "AB:4": 0.176, "AB:8": 0.353, "AB:10": 0.353}, "t": 5.054}, {"c": {"AB:4": 0.5, "AB:8": 0.5}, "t": 12}, {"c": {"A:10": 0.333, "AB:4": 0.133, "AB:8": 0.267, "AB:10": 0.267}, "t": 4.596}, {"c": {"B:10": 0.667, "AB:4": 0.333}, "t": 10.328}, {"c": {"B:8": 0.333, "B:10": 0.278, "AB:4": 0.222, "AB:8": 0.167}, "t": 6.993}, {"c": {"A:4": 0.333, "AB:8": 0.667}, "t": 11.326}, {"c": {"A:4": 0.25, "AB:4": 0.25, "AB:8": 0.5}, "t": 8.5}, {"c": {"A:4": 0.5, "AB:4": 0.5}, "t": 16}];
   if (typeof module !== 'undefined') module.exports = api; else root.ENVLAY = api;

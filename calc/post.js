@@ -95,6 +95,12 @@ function make(S) {
     for (const [fac, names, key] of CH) {
       const per = o[key] * 1440; let div = 1; let gs = [];
       for (let st = 1; st <= n; st++) { div *= RATIO[st]; const g = { f: fac, items: [{ r: names[st], d: pyround(per / div), ins: names[st - 1] }], lvup: true }; if (lv >= 12) g.lv = st === n ? st : `${st}〜${n}`; gs.push(g); }
+      // 12/24 ユーザー: 1段目がアニモ1体(能力Lv3・9割稼働、外から1割入る)で1台に収まらないときは2台に分け、量の少ない後ろの2段を1台で切り替える
+      if (nb < 5 && n >= 3 && nb === n && gs[0].items[0].d * LVX * 34 / 3.6 / 86400 > 0.9 + 1e-9) {
+        const g1 = gs[0], ga = Object.assign({}, g1, { items: [Object.assign({}, g1.items[0], { d: pyround(g1.items[0].d / 2) })], sub: `${names[1]}は量が多く、1台では追いつかないので2台で作る。` }), x = gs[n - 2], y = gs[n - 1];
+        const gc = { f: fac, items: [x.items[0], y.items[0]], lvup: true, sub: `${names[n - 1]}と${names[n]}は量が少ないので、1台でレシピを切り替えて作る。` }; if ('lv' in y) gc.lv = y.lv;
+        o.proc = o.proc.concat([ga, Object.assign({}, ga)], gs.slice(1, n - 2), [gc]); continue;
+      }
       if (nb >= 5 && n === 5) {
         // 12/12 Lv.22〜 5段・5台: 切り替えなしは1台1レシピ(1段目が1台で追いつかないときは2台にして、4段目と5段目を1台で切り替え)。切り替えありは1段目を4台に分けて、残り4段を1台で切り替え
         const first = names[1], d1 = gs[0].items[0].d, g1 = gs[0];
@@ -167,7 +173,7 @@ function make(S) {
     const pole = pl[0], sub = pole.sub;
     const m = sub.match(/^(.*?。)(.*)を電力モードに\((\d+)W\)$/); if (!m) throw new Error('pole sub ' + sub);
     const head = m[1], lst = m[2], oldW = +m[3];
-    let W = 0; for (const r of occ) if (r.fac === '鉱山' || r.fac === '井戸') { const n = pwcount(r); if (n) W += n * 30 * topLv(r); }
+    let W = 0; for (const r of occ) if (r.fac === '鉱山' || r.fac === '井戸') { const n = pwcount(r); if (n) W += n * 30 * (lv < 15 && CUR && r.fac === '鉱山' ? Math.min(topLv(r), MRQ[r.p] || 9) : topLv(r)); }   // 12/23 Lv.12〜14で鉱山のLvを下げたとき
     const parts = lst.split(/と、|、|・/).filter(p => (p.includes('鉱山') || p.includes('井戸')) && !p.includes('作る'));
     const oldpw = o.proc.filter(g => g.pw); let oldPW = 0;
     const E_ = new Set(); o.proc.forEach((g, k) => { if (g.items.some(it => it.e)) E_.add(k); });
@@ -175,7 +181,7 @@ function make(S) {
     if (lv >= 15) for (const k of E_) { const g = o.proc[k]; if (!g.lvup && g.f in SH && load(lv, g)[0] > 0.9 + 1e-9) FIXED.add(k); }
     const keep = [...FIXED].filter(k => E_.has(k) && lv >= 15).sort((a, b) => a - b);
     for (const g of oldpw) { oldPW += 15 * topLv(g); delete g.pw; }
-    if (!sw && Math.abs(W + oldPW - oldW) > 1) throw new Error(`power W ${lv} ${W} ${oldPW} ${oldW}`);   // 11/24 切り替えありは先に1台ずつに分けるので、加工の電力は選び直す
+    if (!sw && !(lv < 15 && CUR && CUR.lo['鉱山'] !== undefined) && Math.abs(W + oldPW - oldW) > 1) throw new Error(`power W ${lv} ${W} ${oldPW} ${oldW}`);   // 11/24 切り替えありは先に1台ずつに分けるので、加工の電力は選び直す
     const pw = poleW !== undefined ? poleW : S.POLE[lv].w;
     let left = (lv >= 15 ? pole.n * pw / 1.2 : S.POLE[lv].n * S.POLE[lv].w / 1.2) - W;
     const kept = keep.map(k => [k, 15 * ML(lv)[SH[o.proc[k].f]], 0.0]);

@@ -93,7 +93,7 @@ function make(S) {
       if (pyround(g(hk))) { const [to, sub] = describe('星'); fac.push({ fac: '星降るハンモック', p: '星', n: pyround(g(hk)), to, sub: [note, sub].filter(Boolean).join('。') }); }
     for (const [hk, note] of [['ハンモック:傘:暖', 'ヒーター(暖かい)の範囲内に置く'], ['ハンモック:傘:猛涼', 'ヒーター(猛暑)とクーラー(涼しい)の範囲が重なる所に置く(暖かいになる)'], ['ハンモック:傘:None', 'ヒーターなしでOK(時間は1.25倍)']])
       if (pyround(g(hk))) { const [to, sub] = describe('金粉の傘'); fac.push({ fac: '星降るハンモック', p: '金粉の傘', n: pyround(g(hk)), to, sub: [note, sub].filter(Boolean).join('。') }); }
-    for (const wk of ['風車', '風車:低']) if (pyround(g(wk))) { const [to, sub] = describe('鱗粉'); fac.push({ fac: '花舞風車', p: '鱗粉', n: pyround(g(wk)), to, sub: ['日光ランプの範囲内に置く', sub].filter(Boolean).join('。') }); }
+    for (const wk of ['風車', '風車:低']) if (pyround(g(wk))) { const [to, sub] = describe('鱗粉'); fac.push({ fac: '花舞風車', p: wk === '風車' && lv >= 19 ? '高速レシピ・鱗粉' : '鱗粉', n: pyround(g(wk)), to, sub: ['日光ランプの範囲内に置く', sub].filter(Boolean).join('。') }); }
     const nw = pyround(g('わたぐも') + g('わたぐも:高速'));
     if (nw) { const [to, sub] = describe('羊毛'); fac.push({ fac: 'わたぐも草ベッド', p: pyround(g('わたぐも:高速')) ? '高速レシピ・羊毛' : '羊毛', n: nw, to, sub }); }
     if (pyround(g('わたぐも:花びら'))) { const [to, sub] = describe('花びら'); fac.push({ fac: 'わたぐも草ベッド', p: '花びら', n: pyround(g('わたぐも:花びら')), to, sub }); }
@@ -136,8 +136,11 @@ function make(S) {
       const nwell = pyround(g('井:高速清水')); const aroma = g('作:上級レモンアロマ') > 1e-4;
       const mix3 = (lv === 12) && nwell >= 1 && aroma && !((opt && opt.hum) || []).includes('井:高速清水');   // 11/27 キャラが放置で作業する井戸は電力モードにしない   // WELL3 なし(11/22〜 施設は全部最大Lv)
       const mix14 = false; const mpw = mix3 ? 3 : npw0; const wpw = mix3 ? 1 : 0; const npw = npw0;
+      const mlow = !!(opt.mx && areas.some(a => a[0] === '鉱山' && a[1].filter(r2 => r2.p === '銅鉱石').reduce((s, r2) => s + r2.n, 0) < mpw));   // 12/23 鉱山のLvを下げたとき: 電力モードの枠を Lv の高い鉱石から順に(W数は post.js が鉱山のLvで数える)
+      if (mlow) { let left = mpw; const rows = areas.find(a => a[0] === '鉱山')[1]; for (const p of ['銅鉱石', '貝殻', '粘土', '岩石']) for (const rw of rows) if (rw.p === p && left > 0) {
+        const q = Math.min(left, rw.n); left -= q; rw.sub = (rw.n > q ? `うち${q}枠は` : '') + '電力モード(アニモ不要)。' + (rw.sub || ''); } }
       for (const [t, rows] of areas) {
-        if (t === '鉱山') for (const rw of rows) if (rw.p === (lv >= 21 ? '銀鉱石' : lv >= 18 ? '宝石' : lv >= 15 ? '石英鉱石' : '銅鉱石')) rw.sub = `うち${mpw}枠は電力モード(アニモ不要)。` + rw.sub;
+        if (t === '鉱山' && !mlow) for (const rw of rows) if (rw.p === (lv >= 21 ? '銀鉱石' : lv >= 18 ? '宝石' : lv >= 15 ? '石英鉱石' : '銅鉱石')) rw.sub = `うち${mpw}枠は電力モード(アニモ不要)。` + rw.sub;
         if (t === '井戸' && wpw) for (const rw of rows) if (rw.p === '高速レシピ・清水') { const head = rw.n <= wpw ? '電力モード(アニモ不要)' : `うち${wpw}つは電力モード(アニモ不要)`; rw.sub = head + (rw.sub ? '。' + rw.sub : ''); }
       }
       let psub;
@@ -176,7 +179,10 @@ function make(S) {
     const food = '食料は' + fd.map(([n, c]) => `${n}1日約${ceil(c)}${unit(n)}`).join('と') + 'を食料箱へ';
     const L = S.LEVEL[lv];
     const feff = k => { const [, t, md] = k.split(':'); const env = S.FOREST[t][5]; if (md === 'None') return effNone(env); return effCov(env, COMBO[md] || md) || 0.0; };
-    let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * (t === '椒' && S.FROSTW ? S.FROSTW[lv] : S.FOREST[t][2] / S.FOREST[t][3]) * feff(k); }   // 12/10 スノーパインの木材は最大木材と同じ
+    let frw = S.FROSTW ? S.FROSTW[lv] : 0;   // 12/23 森のLvの条件があるとき: スノーパインはLvの低い森に植えるものとして数える
+    if (opt.fl && opt.fl['森']) { const W = [0, 1 / 8, 8 / 30, 21 / 30, 47 / 30, 75 / 30, 122 / 30], np = Math.round(xs.filter(([k]) => k.startsWith('森:椒:')).reduce((a, [, v]) => a + v, 0));
+      const low = opt.fl['森'].filter(l => l > 0).sort((x, y) => x - y).slice(0, Math.max(1, np)); if (low.length) frw = low.reduce((a, l) => a + (W[l] || 0), 0) / low.length; }
+    let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * (t === '椒' && S.FROSTW ? frw : S.FOREST[t][2] / S.FOREST[t][3]) * feff(k); }   // 12/10 スノーパインの木材は最大木材と同じ
     const ore = pyround(g('鉱:銀')) * 165 / 25 + pyround(g('鉱:宝石')) * 122 / 25 + pyround(g('鉱:石英')) * S.MINE_QUARTZ[1] + pyround(g('鉱:銅')) * S.MINE_COPPER[1] + pyround(g('鉱山')) * S.MINE_SHELL[1] + pyround(g('鉱:岩石')) * 3 / 6.25 + pyround(g('鉱:粘土')) * 16 / 17.857 + rbOre(g);
     let pts = 0; for (const [k, v] of xs) if (k.startsWith('畑:') && (k.split(':')[1] === '大根' || k.split(':')[1] === '椒')) { const c = S.FARM[k.split(':')[1]]; pts += v * (c[0] + 2) / c[1]; }
     for (const [k, v] of xs) if (k.startsWith('森:椒:')) { const c = S.FOREST['椒']; pts += v * (c[1] + 2) / c[3]; }   // 12/10 スノーパイン(森)

@@ -173,8 +173,10 @@ function apply(T, cond, allow) {
     // 12/11 ユーザー報告: 森のLvを下げると配置が組めなかった。スノーパイン(森:椒)の木材は「その森で一番多い木材と同じ」なので、
     //   森の一番高いLvで使える一番よい量にそろえ、「全部を一番よいレシピに」の下限(lbOf)には入れない(数はイベント枠で決まる)
     const isEvF = nm => /^(虹:)?森:椒:/.test(nm);
-    if (T.tags && T.tags.wood !== undefined && fl['森']) { const co = R[T.tags.wood][0], L = mx('森'); let b = 0;
-      for (const [i, c] of co) { const q = T.vlv[i]; if (!isEvF(V[i][0]) && q && q[1] <= L && V[i][2] > 0 && devOk(V[i][0])) b = Math.max(b, c); }
+    if (T.tags && T.tags.wood !== undefined && fl['森']) { const co = R[T.tags.wood][0];   // 12/23 木材は植えた森のLvで決まる → スノーパインはLvの低い森に植えるものとして、その平均で数える
+      const best = L => { let b = 0; for (const [i, c] of co) { const q = T.vlv[i]; if (!isEvF(V[i][0]) && q && q[1] <= L && V[i][2] > 0 && devOk(V[i][0])) b = Math.max(b, c); } return b; };
+      const np = Math.max(0, Math.round(cond.evB !== undefined ? +cond.evB : (cond.slots === undefined ? 8 : +cond.slots) / 2)), low = fl['森'].filter(l => l > 0).sort((x, y) => x - y).slice(0, Math.max(1, np));
+      const b = low.length ? low.reduce((a, l) => a + best(l), 0) / low.length : 0;
       for (const t of co) if (isEvF(V[t[0]][0])) t[1] = b; }
     const tg = T.tags || {}, lbOf = (ri, f) => {   // 「全部を一番よいレシピに」の下限: 1台ずつ、そのLvで使える一番よい量の合計
       if (ri === undefined || !fl[f]) return; const co = R[ri][0]; let s = 0;
@@ -233,6 +235,16 @@ function apply(T, cond, allow) {
       if (!co.length) continue;
       R.push([co.concat([[hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, cu.t + M]);   // u=1 かつ 1台ずつのとき Σc・数 ≦ t
     }
+    // 12/23 8マス物で片方の範囲がほとんど埋まるときの表(重なりに置ける4・10マス物の合計: 8個→13、9→7、10→3、11→1、12→0)
+    if (cond.envTab) for (const [z, h1] of [['A', hi], ['B', ci]]) {
+      const s8 = zv[z]['8'], s = (zv.AB['4'] || []).concat(zv.AB['10'] || []); if (!s8 || !s.length) continue;
+      const y = []; for (const k of [8, 9, 10, 11, 12]) { V.push([`表${k}:${z}:${a}${b}`, 0, 1, 1, 0]); y.push(V.length - 1); }
+      for (let k = 1; k < 5; k++) R.push([[[y[k], 1], [y[k - 1], -1]], -Infinity, 0]);
+      R.push([s8.map(i => [i, 1]).concat(y.map(i => [i, -1]), [[h1, -M], [ui, 2 * M]]), -Infinity, 7 + M]);
+      R.push([s.map(i => [i, 1]).concat([[y[0], 11], [y[1], 6], [y[2], 4], [y[3], 2], [y[4], 1], [hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, 24 + M]);   // 7個までは表なし(24=4マス物の上限)
+      R.push([(zv.AB['4'] || []).map(i => [i, 1]).concat((zv.AB['10'] || []).map(i => [i, 2]), [[y[1], M], [hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, 7 + 2 * M]);   // 9個のときは、10マス物は2個分
+      R.push([s.map(i => [i, 1]).concat([[y[4], M], [h1, -M], [ui, 2 * M]]), -Infinity, 2 * M]);   // 12個なら、相手が何台でも重なりには置けない
+    }
   }
   const rows = R.filter((r, i) => !drop.has(i));
   for (const r of rbRows) rows.push(r);
@@ -243,7 +255,8 @@ function apply(T, cond, allow) {
 }
 function rbGroup(nm) {   // 11/23 虹色の変数名 → 置けるアニモが同じ施設のグループ
   if (nm.startsWith('鉱')) return 'mine'; if (nm.startsWith('井')) return 'well';
-  if (nm.startsWith('砂城:真珠')) return 'salt_pearl'; if (nm.startsWith('砂城:ソフト')) return 'salt_soft';   // 12/12 ソフトクリームはジュレ系専用 if (nm.startsWith('砂城')) return 'salt';
+  if (nm.startsWith('砂城:真珠')) return 'salt_pearl'; if (nm.startsWith('砂城:ソフト')) return 'salt_soft';   // 12/12 ソフトクリームはジュレ系専用
+  if (nm.startsWith('砂城')) return 'salt';
   if (nm.startsWith('ハンモック:傘')) return 'hammock_cap';   // 11/24 金粉の傘はゼニマクラ専用なので星と分ける
   if (nm.startsWith('ハンモック')) return 'hammock'; if (nm.startsWith('わたぐも:花びら')) return 'wata_petal';
   if (nm.startsWith('わたぐも')) return 'wata'; if (nm.startsWith('風車')) return 'windmill'; return 'other';
