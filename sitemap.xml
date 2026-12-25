@@ -1,4 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://ieuieu032.github.io/aniimo-home/</loc><lastmod>2026-12-25</lastmod></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://ieuieu032.github.io/aniimo-home/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ieuieu032.github.io/aniimo-home/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ieuieu032.github.io/aniimo-home/en/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ieuieu032.github.io/aniimo-home/es/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://ieuieu032.github.io/aniimo-home/ko/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ieuieu032.github.io/aniimo-home/zh-cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ieuieu032.github.io/aniimo-home/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ieuieu032.github.io/aniimo-home/"/>
+  </url>
+  <url><loc>https://ieuieu032.github.io/aniimo-home/en/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ieuieu032.github.io/aniimo-home/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ieuieu032.github.io/aniimo-home/en/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ieuieu032.github.io/aniimo-home/es/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://ieuieu032.github.io/aniimo-home/ko/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ieuieu032.github.io/aniimo-home/zh-cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ieuieu032.github.io/aniimo-home/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ieuieu032.github.io/aniimo-home/"/>
+  </url>
+  <url><loc>https://ieuieu032.github.io/aniimo-home/es/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ieuieu032.github.io/aniimo-home/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ieuieu032.github.io/aniimo-home/en/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ieuieu032.github.io/aniimo-home/es/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://ieuieu032.github.io/aniimo-home/ko/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ieuieu032.github.io/aniimo-home/zh-cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ieuieu032.github.io/aniimo-home/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ieuieu032.github.io/aniimo-home/"/>
+  </url>
+  <url><loc>https://ieuieu032.github.io/aniimo-home/ko/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ieuieu032.github.io/aniimo-home/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ieuieu032.github.io/aniimo-home/en/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ieuieu032.github.io/aniimo-home/es/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://ieuieu032.github.io/aniimo-home/ko/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ieuieu032.github.io/aniimo-home/zh-cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ieuieu032.github.io/aniimo-home/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ieuieu032.github.io/aniimo-home/"/>
+  </url>
+  <url><loc>https://ieuieu032.github.io/aniimo-home/zh-cn/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ieuieu032.github.io/aniimo-home/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ieuieu032.github.io/aniimo-home/en/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ieuieu032.github.io/aniimo-home/es/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://ieuieu032.github.io/aniimo-home/ko/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ieuieu032.github.io/aniimo-home/zh-cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ieuieu032.github.io/aniimo-home/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ieuieu032.github.io/aniimo-home/"/>
+  </url>
+  <url><loc>https://ieuieu032.github.io/aniimo-home/zh-tw/</loc><lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ieuieu032.github.io/aniimo-home/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ieuieu032.github.io/aniimo-home/en/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ieuieu032.github.io/aniimo-home/es/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://ieuieu032.github.io/aniimo-home/ko/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://ieuieu032.github.io/aniimo-home/zh-cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://ieuieu032.github.io/aniimo-home/zh-tw/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ieuieu032.github.io/aniimo-home/"/>
+  </url>
 </urlset>

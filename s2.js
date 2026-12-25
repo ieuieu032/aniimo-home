@@ -35,3 +35,10 @@
   new IntersectionObserver(es=>{ const out=!es[0].isIntersecting&&es[0].boundingClientRect.top<0; mini.classList.toggle("show",false); mini.setAttribute("aria-hidden",true);   // 12/2 固定をやめた
   if(!out) miniOpen(false); }).observe(ctl);
 }catch(e){} })();
+// 描き直しで消えた操作部品へフォーカスを戻す(キーボード・読み上げ用)
+(function(){ const v=document.getElementById("view"); if(!v) return; let key="";
+  const keyOf=e=>{ if(e.id) return "#"+CSS.escape(e.id); const d=[...e.attributes].filter(a=>a.name.startsWith("data-")).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join(""); return d?e.tagName.toLowerCase()+d:""; };
+  v.addEventListener("focusin",e=>{ key=keyOf(e.target); });
+  v.addEventListener("focusout",e=>{ const t=e.target; setTimeout(()=>{ if(t.isConnected&&!v.contains(document.activeElement)) key=""; }); });
+  new MutationObserver(()=>{ if(!key||document.activeElement!==document.body) return; const t=v.querySelector(key); if(t){ t.focus({preventScroll:true}); if(t.matches("input[type=text],input[type=search]")) t.setSelectionRange(t.value.length,t.value.length); } }).observe(v,{childList:true,subtree:true});
+})();

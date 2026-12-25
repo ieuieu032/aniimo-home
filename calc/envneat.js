@@ -157,7 +157,9 @@
     }
     const KR = { col: 0, grid: 1, row: 2 }; out.sort((a, b) => KR[a.kind] - KR[b.kind] || a.score - b.score);   // 縦に積む形を先に
     if (!out.length) return null;
-    const r = out[(opt.alt || 0) % out.length]; r.ms = Date.now() - t0; r.n = out.length; return r;
+    const sg = r => JSON.stringify([r.devs.map(d => [d.t, d.x - r.box[0], d.y - r.box[1]]), r.items.map(i => [i.key, i.x - r.box[0], i.y - r.box[1]].join()).sort()]);   // 12/25 形は違っても同じ位置になるものを除く
+    const sn = new Set(), uq = out.filter(r => { const k = sg(r); if (sn.has(k)) return false; sn.add(k); return true; });
+    const r = uq[(opt.alt || 0) % uq.length]; r.ms = Date.now() - t0; r.n = uq.length; return r;
   }
   const api = { solveNeat, arrange, buildMIP };
   if (typeof module !== 'undefined') module.exports = api; else root.ENVNEAT = api;

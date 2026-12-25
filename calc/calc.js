@@ -21,7 +21,27 @@ function caps(T, x) {
   return c;
 }
 function prep(T) {   // 名前→番号
-  if (T.ix) return T; T.ix = {}; T.vars.forEach((v, i) => { T.ix[v[0]] = i; }); return T;
+  if (T.ix) return T; T.ix = {}; T.vars.forEach((v, i) => { T.ix[v[0]] = i; });
+  // 12/25 Lv.15〜22 のひな形には貝殻・粘土・岩石の虹色の変数がない(鉱山を全部最大Lvにする前提だったため) → 鉱山のLvを下げたときに使えるように足す
+  const i0 = T.ix['虹:鉱:銅'], rm = T.rb_mine_row;
+  if (i0 !== undefined && rm !== null && rm !== undefined) for (const [nm, it, c] of [['鉱山', '貝殻', 0.096], ['鉱:粘土', '粘土', 0.16], ['鉱:岩石', '岩石', 0.24]]) {
+    const vi = T.ix[nm]; if (vi === undefined || T.ix['虹:' + nm] !== undefined || T.bal_row[it] === undefined) continue;
+    const u = T.vars[i0]; T.vars.push(['虹:' + nm, 0, u[2], u[3], 0]); const ri = T.vars.length - 1; T.ix['虹:' + nm] = ri;
+    T.rows.forEach((r, k) => { if (k === rm || (r[0].length > 2 && r[0].some(t => t[0] === i0 && t[1] === 1) && r[0].some(t => t[0] === vi && t[1] === -1))) r[0].push([ri, 1]); });   // 「虹 ≦ 5枠」と「虹+電力 ≦ 鉱山の数」
+    T.rows[T.bal_row[it]][0].push([ri, c]); T.rows.push([[[vi, -1], [ri, 1]], null, 0]); T.rb_vars.push(ri); }
+  // 12/25 Lv.15〜: 鉱山のLvを下げたとき、貝殻・粘土・岩石の枠も電力モードにできるように(給電率120%なのでアニモより遅い。Lv.12〜14 の「電遅」と同じ)
+  const p5 = T.ix['電:鉱5'];
+  if (T.lv >= 15 && p5 !== undefined) {
+    const hi = ['鉱:銅', '鉱:石英', '鉱:宝石', '鉱:銀'].filter(n => T.ix[n] !== undefined);
+    const k5 = T.rows.findIndex(r => r[2] === 0 && r[0].length === hi.length + 1 && r[0].some(t => t[0] === p5 && t[1] === 1) && hi.every(n => r[0].some(t => t[0] === T.ix[n] && t[1] === -1)));
+    if (k5 >= 0) for (const [nm, it, c] of [['鉱山', '貝殻', 0.096], ['鉱:粘土', '粘土', 0.16], ['鉱:岩石', '岩石', 0.48]]) {
+      const vi = T.ix[nm]; if (vi === undefined || T.bal_row[it] === undefined) continue;
+      T.vars.push(['電遅:' + nm, 0, null, 1, 0]); const d = T.vars.length - 1; T.ix['電遅:' + nm] = d;
+      T.rows[k5][0].push([d, -1]); const rv = T.ix['虹:' + nm]; T.rows.push([[[d, 1], [vi, -1]].concat(rv !== undefined ? [[rv, 1]] : []), null, 0]);
+      T.rows[T.bal_row[it]][0].push([d, -c]); }
+    if (k5 >= 0) for (const n of hi) { const rv = T.ix['虹:' + n]; if (rv !== undefined) T.rows[k5][0].push([rv, 1]); }   // 虹色のアニモを置いた枠は電力モードにしない
+  }
+  return T;
 }
 // 条件を当てた変数・式を作る(ひな形は書き換えない)
 function apply(T, cond, allow) {
@@ -116,7 +136,7 @@ function apply(T, cond, allow) {
     for (const [nm, f] of Object.entries(HF)) { const vi = T.ix[nm]; if (vi === undefined || V[vi][2] <= 0) continue;
       V.push(['人:' + nm, 0, 1, 0, 0]); const hi = V.length - 1; hs.push([hi, 1]);
       for (const ri of Object.values(T.bal_row)) for (const [i, c] of R[ri][0]) if (i === vi && c > 0) { R[ri][0].push([hi, c * f]); break; }   // 1日ずっとなら1台分×倍率
-      const ei = T.ix['電井:' + nm];   // 11/26 ユーザー: 電力モードの施設では人は作業できない
+      const ei = T.ix['電井:' + nm] !== undefined ? T.ix['電井:' + nm] : T.ix['電遅:' + nm];   // 11/26 ユーザー: 電力モードの施設では人は作業できない
       R.push([[[hi, 1], [vi, -K]].concat(ei !== undefined ? [[ei, K]] : []), -Infinity, 0]); hv[nm] = hi; }
     if (hs.length) R.push([hs, -Infinity, Math.min(24 * K, cond.human) / 24]);
     // 11/30 ユーザー: キャラの作業は1人1か所だけ(1日の途中で作業場所を変えない)。キャラ c が場所 r で作業する = 2値 a[c][r]、
@@ -128,7 +148,7 @@ function apply(T, cond, allow) {
       hs.forEach(([hi], j) => R.push([[[hi, 1]].concat(HH.map((h, c) => [A[c][j], -Math.min(24, h) / 24])), -Infinity, 0]));
     }
     const mn = ['鉱:銅', '鉱:石英', '鉱:宝石', '鉱:銀'].filter(n => hv[n] !== undefined), p4 = T.ix['電:鉱4'], p5 = T.ix['電:鉱5'];   // 鉱山の電力モードは鉱石をまとめた数
-    if (mn.length && (p4 !== undefined || p5 !== undefined)) R.push([mn.map(n => [hv[n], 1]).concat(mn.map(n => [T.ix[n], -K]), p4 !== undefined ? [[p4, K]] : [], p5 !== undefined ? [[p5, K]] : []), -Infinity, 0]);
+    if (mn.length && (p4 !== undefined || p5 !== undefined)) R.push([mn.map(n => [hv[n], 1]).concat(mn.map(n => [T.ix[n], -K]), p4 !== undefined ? [[p4, K]] : [], p5 !== undefined ? [[p5, K]] : [], ['鉱山', '鉱:粘土', '鉱:岩石'].filter(n => T.ix['電遅:' + n] !== undefined).map(n => [T.ix['電遅:' + n], -K])), -Infinity, 0]);
   }
   // 11/25 ユーザー: メイン＋サブ。切り替えなしの配置(メイン = セットしっぱなし。止め忘れの心配なしの決まりはそのまま)に、
   //   メインの台の空き時間で、売る分の材料だけを使って時々作るサブ(1台に1つまで)を足す。サブを回し忘れても、切り替えなしの配置に戻るだけ
@@ -148,12 +168,14 @@ function apply(T, cond, allow) {
         V.push(['メ有:' + r, 0, 1, 1, 0]); const ai = V.length - 1; R.push([[[ki, 1], [ai, -2 / 1440]], 0, Infinity]);   // メインが何か作っている(1日2個以上)
         V.push(['メ台:' + r, 0, cnt, 0, 0]); const yi = V.length - 1; R.push([[[yi, 1], [zi, -1]], -Infinity, 0]); R.push([[[yi, 1], [ai, -cnt]], -Infinity, 0]); ys.push([yi, -1]);   // サブを入れられるのは、メインが動いている台だけ
         if (V[ki][2] <= 0 || ptsV.has('作:' + r)) continue;
+        const q = T.vlv && T.vlv[zi]; if (q && fl && fl[q[0]] && !nOf(q[0], q[1])) continue;
         V.push(['サブ:' + r, 0, Infinity, 0, 0]); const si = V.length - 1; time.push([si, 1 / c0]); dom.push([si, 1 / c0]);
         for (const [k, c] of T._bal[r] || []) { R[T.bal_row[k]][0].push([si, c]); if (c < 0) (subUse[k] = subUse[k] || []).push([si, -c]); }
         V.push(['サ有:' + r, 0, 1, 1, 0]); const bi = V.length - 1; R.push([[[si, 1], [bi, -cnt * c0 * 2]], -Infinity, 0]); sbs.push([bi, 1]);
         R.push([[[zi, 1], [bi, cnt]], -Infinity, cnt]); }   // メインにしたレシピはサブにしない(同じレシピならメインを多めに回すだけになるので)
       if (time.length) R.push([time.concat(zs), -Infinity, 0]);   // メインの台の時間(メイン+サブ) ≦ 台数
       if (dom.some(([i, c]) => c > 0)) R.push([dom, -Infinity, 0]);   // サブは時々: サブの時間はメインの時間まで
+      if (fl && T.vlv) for (const k of new Set(sbs.map(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1]))) { const h = sbs.filter(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1] >= k); const f = h.length && (T.vlv[T.ix['z:' + V[h[0][0]][0].slice(3)]] || [])[0]; if (f && fl[f]) R.push([h, -Infinity, nOf(f, k)]); }
       if (sbs.length) R.push([sbs.concat(ys), -Infinity, 0]);    // サブは1台に1つまで(メインが動いている台)
     }
     for (const ui of stops) { const k = V[ui][0].split(':')[1]; const us = subUse[k]; if (!us) continue;   // メインが材料kで止まって使い切るなら、サブはkを使わない
@@ -246,11 +268,26 @@ function apply(T, cond, allow) {
       R.push([s.map(i => [i, 1]).concat([[y[4], M], [h1, -M], [ui, 2 * M]]), -Infinity, 2 * M]);   // 12個なら、相手が何台でも重なりには置けない
     }
   }
+  let e14 = null;
+  if (T.lv >= 12 && T.lv < 15) {   // gen.js の電力モードの枠(4枠以上で4、Lv.14で5枠以上なら5)を式にも
+    const mine = CAPV.mine.map(n => T.ix[n]).filter(i => i !== undefined).map(i => [i, 1]);
+    V.push(['電有', 0, 1, 1, 0]); const u = V.length - 1; R.push([mine.concat([[u, -99]]), -Infinity, 3]); R.push([mine.concat([[u, -4]]), 0, Infinity]);
+    let w = null; if (T.lv === 14) { V.push(['電有5', 0, 1, 1, 0]); w = V.length - 1; R.push([mine.concat([[w, -99]]), -Infinity, 4]); R.push([mine.concat([[w, -5]]), 0, Infinity]); }
+    const e = [[u, 4]].concat(w !== null ? [[w, 1]] : []);
+    e14 = [[u, -3]].concat(w !== null ? [[w, -1]] : []);   // 占有: 電力の枠を引いてポール1本を足す
+    const rbm = T.rb_vars.filter(i => V[i][0].startsWith('虹:鉱')).map(i => [i, 1]);
+    if (rbm.length) R.push([rbm.concat(mine.map(([i]) => [i, -1]), e), -Infinity, 0]);
+    // 推奨Lv1・2 の鉱石は電力モード(120%)だとアニモより遅い。gen は Lv の高い鉱石から順に電力にする
+    const lo = [['鉱山', '貝殻', 0.096, 0.512], ['鉱:粘土', '粘土', 0.16, 0.256], ['鉱:岩石', '岩石', 0.48, 0.24]].filter(a => T.ix[a[0]] !== undefined), ds = [];
+    for (const [nm, it, c, o] of lo) { V.push(['電遅:' + nm, 0, Infinity, 0, 0]); const d = V.length - 1; ds.push([d, -1]); const rv = T.ix['虹:' + nm]; R.push([[[d, 1], [T.ix[nm], -1]].concat(rv !== undefined ? [[rv, 1]] : []), -Infinity, 0]); if (T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([d, -c]); }
+    R.push([e.concat(ds, ['鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], -1]), ['虹:鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], 1])), -Infinity, 0]);
+  }
+  for (const [w, it, c] of [['井戸水', '井戸水', 0.6], ['通常井戸水', '井戸水', 0.4], ['清水', '清水', 0.128]]) { const i = T.ix['電井:井:' + w]; if (i !== undefined && T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([i, -c]); }
   const rows = R.filter((r, i) => !drop.has(i));
   for (const r of rbRows) rows.push(r);
   for (const r of flRows) rows.push(r);
   for (const r of (cond.extraRows || [])) rows.push(r);
-  if (cond.occMax !== undefined && cond.occMax !== null) rows.push([Object.entries(T.occ).map(([i, c]) => [+i, c]), -Infinity, cond.occMax]);
+  if (cond.occMax !== undefined && cond.occMax !== null) rows.push([Object.entries(T.occ).map(([i, c]) => [+i, c]).concat(e14 || []), -Infinity, cond.occMax]);
   return { V, rows, R };
 }
 function rbGroup(nm) {   // 11/23 虹色の変数名 → 置けるアニモが同じ施設のグループ
