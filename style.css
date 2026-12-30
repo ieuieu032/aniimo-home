@@ -341,7 +341,6 @@ button.wk:hover,button.wk[aria-expanded="true"]{color:var(--accent);text-decorat
 #acqpop .acqx{display:block}#acqpop .foot{margin:8px 0 0;font-size:.76rem}
 .warnlink button{text-align:left}
 #tocfab{transition:transform .25s,opacity .25s}#tocfab.fabhide{transform:translateY(140%);opacity:0;pointer-events:none}#tocfab.fabhide:focus-visible{transform:none;opacity:1}
-@media(max-width:360px){.head-row h1 span{white-space:normal!important}}
 .nfsw,.mssw{width:max-content;max-width:100%}.swlbl{font-size:.78rem;color:var(--muted);margin:6px 0 3px}
 button.tagib{width:auto;height:auto;border:0;background:none;padding:0;margin:0;border-radius:0;font:inherit;line-height:inherit;cursor:pointer;vertical-align:baseline}button.tagib .tag{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
 .cxlongrow{margin:4px 0 6px;align-items:center}.cxlong{display:inline-flex;gap:6px;align-items:center}.cxtl{margin:6px 0 8px!important}
@@ -369,7 +368,7 @@ body .tag.sell{background:transparent;color:var(--muted);border:1px solid var(--
 .stat .s button.ib{vertical-align:-3px;margin-left:2px}
 #view select{font:inherit;font-size:.9rem;min-height:36px;border:1px solid var(--line);border-radius:8px;background-color:var(--surface);color:var(--ink);padding:0 8px}
 #view label.cxrow:not(.cxrbrow),#view div.cxrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#view #cx-occ,#view #cx-slots{width:11em;flex:none}
+#view #cx-occ,#view #cx-slots{width:auto;min-width:11em;max-width:100%;flex:none}
 #view label.cxrow:has(> #cx-sw){display:block}#view #cx-sw{width:100%}
 #view .cxrbrow select{width:6.5em}
 body .controls{position:static}#lvmini{display:none!important}#view,#result,.more,.why,details,section.area,section.area>h3,h4.tsub,#team,#tm-premise,fieldset.cxset,details.cxmore,h3.grp,#more,#guide,#hatchmod{scroll-margin-top:16px!important}
@@ -394,7 +393,7 @@ body .controls{position:static}#lvmini{display:none!important}#view,#result,.mor
 .nw{white-space:nowrap}
 /* 12/14 使い方の見本は押せない見た目に */
 .gfig{position:relative}
-.gfiglbl{position:absolute;top:6px;right:8px;z-index:1;font-size:.7rem;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:1px 7px;border-radius:999px;line-height:1.4}
+.gfiglbl{display:block;width:max-content;margin:0 0 4px auto;font-size:.7rem;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:1px 7px;border-radius:999px;line-height:1.4}
 .gfig .seg button[aria-pressed="true"]{filter:grayscale(.55);opacity:.8}
 .gfig .seg,.gfig .rows{opacity:.92}
 /* 12/14 PC でチェックボックスの間をあける */
@@ -403,3 +402,4 @@ body .controls{position:static}#lvmini{display:none!important}#view,#result,.mor
 @media (max-width:350px){#team .rows.need .nx{white-space:normal!important;text-align:right}}
 @media print{.seg button[aria-pressed="true"]{-webkit-print-color-adjust:exact;print-color-adjust:exact}#tocfab{display:none}}
 @media(max-width:380px){html:not([lang="ja"]) .stat.coin .v{font-size:1.1rem}}
+.pwt td:first-child{min-width:7.5em}

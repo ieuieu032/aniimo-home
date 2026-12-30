@@ -14,7 +14,8 @@ function make(S) {
   // upd.conv
   function conv(c) {
     const areas = c.areas.map(([t, rows]) => [t, rows.map(r => { const o = {}; for (const [k, v] of Object.entries(r)) { if (k === 'tag' && v === null) continue; if (k === 'sub' && v === '') continue; o[k] = v; } return o; })]);
-    return { removed: c.removed, coin: pyround(c.coin, 1), animo: c.occ, pts: pyround(c.pts, 3), wood: Math.floor(c.wood * 10 + 0.5) / 10, ore: Math.floor(c.ore * 10 + 0.5) / 10,
+    const r2 = x => x < 10 ? Math.floor(x * 100 + 0.5) / 100 : Math.floor(x * 10 + 0.5) / 10;
+    return { removed: c.removed, coin: pyround(c.coin, 1), animo: c.occ, pts: pyround(c.pts, 3), wood: r2(c.wood), ore: r2(c.ore),
       woodT: pyround(c.woodT), oreT: pyround(c.oreT), food: c.food, areas, proc: c.proc, rawsell: c.rawsell, rawd: c.rawd };
   }
   // levels.py fix(lv,o,well3=False,allup=False)
@@ -93,7 +94,7 @@ function make(S) {
     o.proc = o.proc.filter(g => !g.lvup); const n = S.STAGES[lv];
     const nb = Math.max((S.BENCH || {})[lv] || 0, n);   // 12/11 ユーザー: 木工台・煙突鍛造炉は Lv.21 から5台
     for (const [fac, names, key] of CH) {
-      const per = o[key] * 1440; let div = 1; let gs = [];
+      if (!(o[key] > 0)) continue; const per = o[key] * 1440; let div = 1; let gs = [];
       for (let st = 1; st <= n; st++) { div *= RATIO[st]; const g = { f: fac, items: [{ r: names[st], d: pyround(per / div), ins: names[st - 1] }], lvup: true }; if (lv >= 12) g.lv = st === n ? st : `${st}〜${n}`; gs.push(g); }
       // 12/24 ユーザー: 1段目がアニモ1体(能力Lv3・9割稼働、外から1割入る)で1台に収まらないときは2台に分け、量の少ない後ろの2段を1台で切り替える
       if (nb < 5 && n >= 3 && nb === n && gs[0].items[0].d * LVX * 34 / 3.6 / 86400 > 0.9 + 1e-9) {
@@ -184,6 +185,8 @@ function make(S) {
     if (!sw && !(lv < 15 && CUR && CUR.lo['鉱山'] !== undefined) && Math.abs(W + oldPW - oldW) > 1) throw new Error(`power W ${lv} ${W} ${oldPW} ${oldW}`);   // 11/24 切り替えありは先に1台ずつに分けるので、加工の電力は選び直す
     const pw = poleW !== undefined ? poleW : S.POLE[lv].w;
     let left = (lv >= 15 ? pole.n * pw / 1.2 : S.POLE[lv].n * S.POLE[lv].w / 1.2) - W;
+    if (sw) { const ws = k => 15 * ML(lv)[SH[o.proc[k].f]], key = k => o.proc[k].f + '|' + o.proc[k].items.map(i => i.r).sort().join(); let sum = keep.reduce((x, k) => x + ws(k), 0);
+      for (let i = keep.length - 1; i > 0 && sum > left + 1; i--) if (keep.some((k, j) => j < i && key(k) === key(keep[i]))) { sum -= ws(keep[i]); keep.splice(i, 1); } }
     const kept = keep.map(k => [k, 15 * ML(lv)[SH[o.proc[k].f]], 0.0]);
     for (const g of o.proc) for (const it of g.items) { delete it.e; delete it.lim; }
     left -= kept.reduce((a, x) => a + x[1], 0);
@@ -233,6 +236,7 @@ function make(S) {
         pole.mix = ps.join('、') + 'を置き、'; hj = head; }
       else if (pl_ >= 5 && poleL4 !== undefined && poleL4 < n_) hj = (poleL4 > 0 ? `雷のホーム能力Lv4のアニモを${poleL4}本、Lv3のアニモを${n_ - poleL4}本に置く(Lv3の本は85%)。` : `雷のホーム能力Lv3以上のアニモを1本に1体ずつ置く(Lv3なら85%)。`) + head;
       else hj = `雷のホーム能力Lv${al}以上のアニモを1本に1体ずつ置く。` + head; }
+    else if (lv >= 15) hj = `雷のホーム能力Lv${al_(poleLv !== undefined ? poleLv : S.POLE[lv].lv)}以上のアニモを置く。`;
     const join = pj.length <= 1 ? pj.join('') : pj.slice(0, -1).join('、') + 'と、' + pj[pj.length - 1];
     pole.sub = hj + join + `を電力モードに(${totW.toLocaleString('en-US')}W)`;
   }
@@ -289,14 +293,18 @@ function make(S) {
       else if (has) { if (r.tag2 && r.tag2[0] === 'rb') delete r.tag2; else if (r.tag && r.tag[0] === 'rb') { if (r.tag2) { r.tag = r.tag2; delete r.tag2; } else delete r.tag; } }
     }
   }
+  // 12/29 施設のLvがばらばらのとき: 高いLvの台から順に割り当てて、全部の台で作れるか(us = 台ごとのレシピ)
+  const reqLv = it => { const w = (WORK[it.r] || [1])[0]; return Number.isInteger(w) ? w : 1; };
+  const lvOk = (f, us) => { const a = CUR && CUR.all && CUR.all[f]; if (!a) return true; return us.map(u => Math.max(1, ...u.map(reqLv))).sort((x, y) => y - x).every((x, i) => x <= (a[i] || 0)); };
+  const usOf = (o, f) => o.proc.filter(g => g.f === f && !g.lvup).map(g => g.items);
   // 11/22 レシピ切り替え有り: 施設ごとに、レシピの台数分(z)を1台ずつ詰めて(先頭から順に)、1台の中の時間の割合を付ける
   function swUnits(lv, o, z, mx, noSp) {   // 11/22 レシピ切り替え有り: 足りない施設だけ、1台で複数のレシピを時間で分ける
     const types = [...new Set(o.proc.map(g => g.f))]; const out = [];
     for (const f of types) {
       const gs = o.proc.filter(g => g.f === f), fixed = gs.filter(g => g.lvup), free = gs.filter(g => !g.lvup);   // 11/24 電力モードの台はこのあとの power() で選び直すので、ここでは分けない
       const its = free.flatMap(g => g.items).map(it => [it, Math.max(z[it.r] || 0, 1e-3)]);
-      const room = FC(lv, f) - fixed.length, ceilSum = its.reduce((a, [, v]) => a + Math.ceil(v - 0.02), 0);
-      if (!its.length || (ceilSum <= room && free.length <= room && !(mx && free.some(g => g.items.length > mx)))) { const o2 = [];
+      const room = FC(lv, f) - fixed.length, ceilSum = its.reduce((a, [, v]) => a + Math.max(1, Math.ceil(v - 0.02)), 0);   // 12/29 少しだけ使うレシピも1台と数える
+      if (!its.length || (ceilSum <= room && free.length <= room && !(mx && free.some(g => g.items.length > mx)) && lvOk(f, its.flatMap(([it, v]) => Array.from({ length: Math.max(1, Math.ceil(v - 0.02)) }, () => [it]))))) { const o2 = [];
         for (const g of free) { const v = g.items.length === 1 ? (z[g.items[0].r] || 0) : 0;
           if (v > 1.02 && !(noSp && noSp.has(g.items[0].r))) { const n = Math.ceil(v - 0.02), it = g.items[0]; for (let i = 0; i < n; i++) { const c = Object.assign({}, it, { d: Math.max(1, Math.round(it.d / n)) }); if (v / n < 0.98) c.pct = Math.max(1, Math.round(v / n * 100)); o2.push(Object.assign({}, g, { items: [c] })); } continue; }   // 12/25 1台で作りきれないレシピは、空いている台と分けて出す(前は1台だけの表示になっていた)
           for (const it of g.items) { const v = z[it.r] || 0; if (v > 0 && (g.items.length > 1 || v < 0.98)) it.pct = Math.max(1, Math.round(v * 100)); } o2.push(g); }
@@ -310,22 +318,25 @@ function make(S) {
         else { let sd = 12345; const rnd = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648; for (let t = 0; t < 2000; t++) { const a2 = its.slice(); for (let i = a2.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a2[i], a2[j]] = [a2[j], a2[i]]; } ords.push(a2); } }   // 多いときは並べ方をいくつも試す
         for (const ord of ords) {
           const bs = []; let cur = null;
-          for (const [it, vt] of ord) { let v = vt; while (v > 0.005) { if (!cur || cur.load >= 0.995 || cur.list.length >= mx) { cur = { list: [], load: 0 }; bs.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } }
-          if (bs.length <= room) { got = bs; break; }
+          for (const [it, vt] of ord) { let v = vt; while (v > (v === vt ? 0 : 0.005)) { if (!cur || cur.load >= 0.995 || cur.list.length >= mx) { cur = { list: [], load: 0 }; bs.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } }
+          if (bs.length <= room) { if (lvOk(f, bs.map(b => b.list.map(x => x[0])))) { got = bs; break; } got = got || bs; }
         }
         if (got) { const units = got.map(b => { const items = b.list.map(([it, p, vt]) => { const n = Object.assign({}, it, { d: Math.max(1, Math.round(it.d * p / vt)) }); if (b.list.length > 1 || b.load < 0.98) n.pct = Math.max(1, Math.round(p * 100)); return n; }); return { f, items }; });
           for (const u of units) u.lv = label(lv, u); out.push(...units, ...fixed); continue; }
       }
       // 整数の分は専用の台、端数は大きい順に空きのある台へ(入らなければ順に詰める)
       const units = [], frac = [];
-      for (const [it, v] of its) { const k = Math.floor(v + 0.02); for (let n = 0; n < k; n++) units.push({ f, items: [Object.assign({}, it, { d: Math.max(1, Math.round(it.d / v)) })], load: 1 }); if (v - k > 1e-3) frac.push([it, v - k, v]); }   // 11/24 端数が小さいレシピが消えていた(0.02未満)
+      for (const [it, v] of its) { const k = Math.floor(v + 0.02); for (let n = 0; n < k; n++) units.push({ f, items: [Object.assign({}, it, { d: Math.max(1, Math.round(it.d / v)) })], load: 1 }); if (v - k > (k ? 1e-3 : 0)) frac.push([it, v - k, v]); }   // 11/24 端数が小さいレシピが消えていた(0.02未満)
       frac.sort((a, b) => b[1] - a[1]); const bins = []; let ok = true;
       for (const fr of frac) { const b = bins.find(b => b.load + fr[1] <= 1.0001 && (!mx || b.list.length < mx)); if (b) { b.list.push(fr); b.load += fr[1]; } else bins.push({ list: [fr], load: fr[1] }); }   // 11/24 mx: 1台のレシピ数の上限
       if (units.length + bins.length > room) {   // 順に詰める(1つのレシピが2台にまたがる)
         bins.length = 0; let cur = null;
         if (units.length && units.length + 1 > room) { units.length = 0; frac.length = 0; for (const [it, v] of its) frac.push([it, v, v]); }   // 11/27 0.99台分を1台と数えて台数を超えていた(ミル1台で米0.99＋ライスミルク0.01)→ 全部を順に詰める
-        for (const [it, v0, vt] of frac) { let v = v0; while (v > 0.005) { if (!cur || cur.load >= 0.995) { cur = { list: [], load: 0 }; bins.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } }
+        for (const [it, v0, vt] of frac) { let v = v0; while (v > (v === v0 ? 0 : 0.005)) { if (!cur || cur.load >= 0.995) { cur = { list: [], load: 0 }; bins.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } }
       }
+      if (!lvOk(f, units.map(u => u.items).concat(bins.map(b => b.list.map(x => x[0]))))) {   // 12/29 要るLvの高いレシピから順に、台に詰め直す
+        units.length = 0; bins.length = 0; let cur = null;
+        for (const [it, vt] of its.slice().sort((a, b) => reqLv(b[0]) - reqLv(a[0]) || b[1] - a[1])) { let v = vt; while (v > (v === vt ? 0 : 0.005)) { if (!cur || cur.load >= 0.995) { cur = { list: [], load: 0 }; bins.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } } }
       for (const b of bins) {
         const items = b.list.map(([it, p, vt]) => { const n = Object.assign({}, it, { d: Math.max(1, Math.round(it.d * p / vt)) }); if (b.list.length > 1 || b.load < 0.98) n.pct = Math.max(1, Math.round(p * 100)); return n; });   // 11/24 ユーザー: 1日のうちの時間の割合(合計が100%未満なら残りは空き)
         if (items.length > 1 && b.load > 0.98) { const sm = items.reduce((a, n) => a + n.pct, 0); items[0].pct += 100 - sm; }
@@ -372,12 +383,12 @@ function make(S) {
     const keep = new Set(((opt || {}).must || []).concat(o.foodN ? [o.foodN] : [])); const fm = (o.food || '').match(/食料は(.+?)1日約/); if (fm) keep.add(fm[1]);
     const own = r => { const ks = Object.keys(S.INS[r] || {}); return ks.length > 0 && ks.every(k => users[k].size === 1 && !keep.has(k)); };
     // 12/25 Lv.10・11: 1台に「メイン」が2つ並んでいた → 空いている台に分ける
-    for (const g of o.proc.slice()) while (!g.lvup && g.items.length > 1 && o.proc.filter(x => x.f === g.f && !x.lvup).length < FC(lv, g.f)) {
+    for (const g of o.proc.slice()) while (!g.lvup && g.items.length > 1 && o.proc.filter(x => x.f === g.f && !x.lvup).length < FC(lv, g.f) && lvOk(g.f, usOf(o, g.f).flatMap(u => u === g.items ? [u.slice(0, -1), u.slice(-1)] : [u]))) {
       const it = g.items.pop(), n = Object.assign({}, g, { items: [it] }); if (g.lv !== undefined) { n.lv = label(lv, n); g.lv = label(lv, g); } o.proc.splice(o.proc.indexOf(g) + 1, 0, n); }
     let pwAdd2 = 0;
     for (const [f, ss] of Object.entries(byF)) {
       let free = FC(lv, f) - o.proc.filter(g => g.f === f && !g.lvup).length;
-      for (const x of ss.slice()) { if (free <= 0) break; const [r, d] = x; if (!own(r) || d < 0.5) continue;
+      for (const x of ss.slice()) { if (free <= 0) break; const [r, d] = x; if (!own(r) || d < 0.5 || !lvOk(f, usOf(o, f).concat([[{ r }]]))) continue;
         const g = { f, items: [{ r, d: Math.round(d), main: 1 }] }; g.lv = label(lv, g);
         const cw = (f in SH) ? 15 * ML(lv)[SH[f]] : 0;
         if (cw && (o._pwLeft || 0) >= cw - 1e-6) { o._pwLeft -= cw; pwAdd2 += cw; g.pw = true; }
@@ -388,7 +399,7 @@ function make(S) {
       const ms_ = o.proc.filter(g => g.f === f && !g.lvup);
       for (const g of ms_) { g._idle = cap(g.pw) - g.items.reduce((a, it) => a + tOf(it.r, it.d, g.pw), 0); for (const it of g.items) it.main = 1; }
       for (const [r, d0] of ss) { let d = d0;
-        while (d >= 0.5) { const g = ms_.filter(g => !g._sub && g._idle > 0.005).sort((a, b) => b._idle - a._idle)[0]; if (!g) break;
+        while (d >= 0.5) { const g = ms_.filter(g => !g._sub && g._idle > 0.005 && lvOk(f, ms_.map(x => x === g ? x.items.concat([{ r }]) : x.items))).sort((a, b) => b._idle - a._idle)[0]; if (!g) break;
           const per = tOf(r, 1, g.pw), n = Math.min(d, per > 0 ? g._idle / per : d); const take = (n < d && d - n < 0.5) ? d : n;
           g._sub = 1; g.items.push({ r, d: Math.max(1, Math.round(take)), sub: 1, pct: Math.max(1, Math.round(tOf(r, take, g.pw) * 100)) }); if (g.lv !== undefined && lv >= 12) g.lv = label(lv, g); d -= take; }
         if (d >= 0.5) { const g = { f, items: [{ r, d: Math.round(d), sub: 1, pct: Math.max(1, Math.round(tOf(r, d) * 100)) }], _sub: 1 }; g.lv = label(lv, g); ms_.push(g); const at = o.proc.map(x => x.f).lastIndexOf(f); o.proc.splice(at + 1, 0, g); } }   // 入る台がなければ、サブだけの台(念のため)
@@ -399,7 +410,7 @@ function make(S) {
   // 全部まとめて
   function page(c, lv, opt) {
     opt = opt || {}; CUR = null;
-    if (opt.fl) { CUR = { ml: {}, fc: {}, lo: {}, poles: opt.poles || null }; for (const [f, ls] of Object.entries(opt.fl)) { const on = ls.filter(l => l > 0); CUR.ml[SH[f] || f] = on.length ? Math.max(...on) : 0; CUR.fc[f] = on.length; if (on.length) CUR.lo[f] = Math.min(...on); } }
+    if (opt.fl) { CUR = { ml: {}, fc: {}, lo: {}, poles: opt.poles || null }; for (const [f, ls] of Object.entries(opt.fl)) { const on = ls.filter(l => l > 0); CUR.ml[SH[f] || f] = on.length ? Math.max(...on) : 0; CUR.fc[f] = on.length; (CUR.all = CUR.all || {})[f] = on.slice().sort((a, b) => b - a); if (on.length) CUR.lo[f] = Math.min(...on); } }
     try { return page0(c, lv, opt); } finally { CUR = null; }
   }
   function page0(c, lv, opt) {
@@ -413,7 +424,18 @@ function make(S) {
   function page1(c, lv, opt, noPw, noSp) {
     const o = conv(clone(c));
     // 11/24 ユーザー: 切り替えありは、先に1台ずつに分けてから電力モードの台を選ぶ(まとめたままだと、時間の割合が出ない・台数より多く並ぶ)
-    levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax, noSp); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw, noPw);
+    levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); const TOT = {}; if (opt.sw) for (const g of o.proc) if (!g.lvup) for (const i of g.items) TOT[i.r] = (TOT[i.r] || 0) + i.d; if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax, noSp); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw, opt.noPwF ? new Set([...(noPw || []), ...opt.noPwF]) : noPw);
+    if (opt.sw) { const by = {}; for (const g of o.proc) if (!g.lvup) for (const it of g.items) (by[it.r] = by[it.r] || []).push([g, it]);
+      for (const [r, l] of Object.entries(by)) { if (l.length < 2 || l.every(q => q[0].pw) || !l.some(q => q[0].pw)) continue;
+        const tot = l.reduce((a, q) => a + q[1].d, 0), w = l.map(([g, it]) => (it.pct || 100) * (g.pw ? 1 / pwT(r, 1) : 0.9 / anT(r, 1))), sw = w.reduce((a, b) => a + b, 0);
+        l.forEach(([g, it], k) => { it.d = Math.max(1, Math.round(tot * w[k] / sw)); if (!g.pw && it.pct) it.pct = Math.max(1, Math.round(anT(r, it.d) / 0.9 * 100)); }); }
+      const ld0 = g => g.items.reduce((a, i) => a + (g.pw ? pwT(i.r, i.d) : anT(i.r, i.d) / 0.9), 0);
+      for (const [r, l] of Object.entries(by)) { const lack = Math.round((TOT[r] || 0) - l.reduce((a, q) => a + q[1].d, 0)); if (lack < 1 || lack > TOT[r] * 0.1) continue; const [g, it] = l.slice().sort((p, q) => ld0(p[0]) - ld0(q[0]))[0]; it.d += lack; if (!g.pw && it.pct) it.pct = Math.max(1, Math.round(anT(r, it.d) / 0.9 * 100)); }
+      const ld = g => g.items.reduce((a, i) => a + (g.pw ? pwT(i.r, i.d) : anT(i.r, i.d) / 0.9), 0);
+      for (const l of Object.values(by)) for (const [g, it] of l) { if (g.pw) continue; let ov = ld(g) - 1; if (ov < 0.003) continue;
+        for (const [h, jt] of l) { if (!h.pw || ov <= 0) continue; const room = 0.97 - ld(h); if (room <= 0) continue; const dn = Math.min(Math.ceil(ov * 0.9 / anT(it.r, 1)), Math.floor(room / pwT(it.r, 1)), it.d - 1); if (dn <= 0) continue; it.d -= dn; jt.d += dn; ov = ld(g) - 1; if (it.pct) it.pct = Math.max(1, Math.round(anT(it.r, it.d) / 0.9 * 100)); } }
+      for (const l of Object.values(by)) for (const [g, it] of l) { if (!g.pw) continue; let ov = ld(g) - 0.995; if (ov < 0.007) continue;
+        for (const [h, jt] of l) { if (h.pw || ov <= 0) continue; const room = 0.97 - ld(h); if (room <= 0) continue; const dn = Math.min(Math.ceil(ov / pwT(it.r, 1)), Math.floor(room * 0.9 / anT(it.r, 1)), it.d - 1); if (dn <= 0) continue; it.d -= dn; jt.d += dn; ov = ld(g) - 0.995; if (jt.pct) jt.pct = Math.max(1, Math.round(anT(jt.r, jt.d) / 0.9 * 100)); } } }
     if (!opt.ms && !opt.sw) splitOver(lv, o);
     if (opt.sw && !noSp) {   // 分けた台が全部電力モードになり、電力モードなら1台で足りるとき → 分けずに組み直す
       const by = {}; for (const g of o.proc) if (!g.lvup && g.items.length === 1) (by[g.items[0].r] = by[g.items[0].r] || []).push(g);

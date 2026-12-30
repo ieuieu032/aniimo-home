@@ -127,6 +127,7 @@ function apply(T, cond, allow) {
   for (const nm of (cond.noRecipe || [])) { const i = T.ix['作:' + nm]; if (i !== undefined) V[i][2] = 0; }
   // 11/26 ユーザー: プレイヤーが放置で水汲み・採掘する時間(1日 cond.human 時間)。人は作業量を1秒あたり2.0 進める(11/6 実測)。
   //   アニモ1台分の量に対する倍率 = 2.0 ÷ (アニモの作業の速さ: 推奨Lv1・240% 2.4 / 推奨Lv2・168% 2.1 / 推奨Lv3・120% 1.8)。そのレシピの井戸・鉱山があるときだけ(一緒に作業する)
+  let HM = null;
   if (cond.human > 0) {
     const HF = { '井:井戸水': 2 / 2.4, '井:通常井戸水': 2 / 2.4, '井:清水': 2 / 2.1, '井:高速清水': 2 / 1.8, '井:深層湧水': 2 / 1.8, '井:高速深層湧水': 2 / 1.8, '井:天然鉱泉': 2 / 1.8, '井:高速天然鉱泉': 2 / 1.8, '井:雪解けの冷泉': 2 / 1.8, '井:高速雪解けの冷泉': 2 / 1.8,
       '鉱:岩石': 2 / 2.4, '鉱:粘土': 2 / 2.1, '鉱山': 2 / 2.1, '鉱:銅': 2 / 1.8, '鉱:石英': 2 / 1.8, '鉱:宝石': 2 / 1.8, '鉱:銀': 2 / 1.8 };
@@ -138,6 +139,7 @@ function apply(T, cond, allow) {
       for (const ri of Object.values(T.bal_row)) for (const [i, c] of R[ri][0]) if (i === vi && c > 0) { R[ri][0].push([hi, c * f]); break; }   // 1日ずっとなら1台分×倍率
       const ei = T.ix['電井:' + nm] !== undefined ? T.ix['電井:' + nm] : T.ix['電遅:' + nm];   // 11/26 ユーザー: 電力モードの施設では人は作業できない
       R.push([[[hi, 1], [vi, -K]].concat(ei !== undefined ? [[ei, K]] : []), -Infinity, 0]); hv[nm] = hi; }
+    HM = { hv, K };
     if (hs.length) R.push([hs, -Infinity, Math.min(24 * K, cond.human) / 24]);
     // 11/30 ユーザー: キャラの作業は1人1か所だけ(1日の途中で作業場所を変えない)。キャラ c が場所 r で作業する = 2値 a[c][r]、
     //   1人の場所は1つまで、場所 r の時間 ≦ そこで作業するキャラの時間の合計
@@ -152,6 +154,11 @@ function apply(T, cond, allow) {
   }
   // 11/25 ユーザー: メイン＋サブ。切り替えなしの配置(メイン = セットしっぱなし。止め忘れの心配なしの決まりはそのまま)に、
   //   メインの台の空き時間で、売る分の材料だけを使って時々作るサブ(1台に1つまで)を足す。サブを回し忘れても、切り替えなしの配置に戻るだけ
+  if (!cond.sw && cond.foodSafe) for (const [k, ri] of Object.entries(T.bal_row)) {   // 食料に回す品物を使うレシピも「共=1」(空きなしか、ほかの材料で止まっている)
+    const fi = T.ix['食:' + k]; if (fi === undefined) continue; let bi;
+    for (const [i, c] of T.rows[ri][0]) { if (c >= 0 || !V[i][0].startsWith('作:')) continue; const o = V[i][0].slice(2), sh = T.ix['共:' + o], ac = T.ix['有:' + o]; if (sh === undefined || ac === undefined) continue;
+      if (bi === undefined) { V.push(['食有:' + k, 0, 1, 1, 0]); bi = V.length - 1; R.push([[[fi, 1], [bi, -1]], -Infinity, 0]); }
+      R.push([[[ac, 1], [bi, 1], [sh, -1]], -Infinity, 1]); } }
   if (!cond.sw && cond.msGroups) {
     if (!T._c0) { T._c0 = {}; T._cr = {};   // レシピ1台がずっと動いたときの量(作/分)
       for (const [co] of T.rows) { const nz = co.filter(([i]) => V[i][0].startsWith('z:')), nk = co.filter(([i]) => V[i][0].startsWith('作:'));
@@ -174,12 +181,17 @@ function apply(T, cond, allow) {
         V.push(['サ有:' + r, 0, 1, 1, 0]); const bi = V.length - 1; R.push([[[si, 1], [bi, -cnt * c0 * 2]], -Infinity, 0]); sbs.push([bi, 1]);
         R.push([[[zi, 1], [bi, cnt]], -Infinity, cnt]); }   // メインにしたレシピはサブにしない(同じレシピならメインを多めに回すだけになるので)
       if (time.length) R.push([time.concat(zs), -Infinity, 0]);   // メインの台の時間(メイン+サブ) ≦ 台数
+      if (fl && T.vlv) { const rq = i => (T.vlv[T.ix['z:' + V[i][0].replace(/^[^:]*:/, '')]] || [0, 0]), f0 = rs.map(r => (T.vlv[T.ix['z:' + r]] || [])[0]).find(x => x);   // 12/29 施設のLvがばらばらのとき
+        if (f0 && fl[f0]) for (const k of new Set(time.map(([i]) => rq(i)[1]))) if (k > 1 && nOf(f0, k) < nOf(f0)) { const h = time.filter(([i]) => rq(i)[1] >= k); if (h.length) R.push([h, -Infinity, nOf(f0, k)]); } }
       if (dom.some(([i, c]) => c > 0)) R.push([dom, -Infinity, 0]);   // サブは時々: サブの時間はメインの時間まで
       if (fl && T.vlv) for (const k of new Set(sbs.map(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1]))) { const h = sbs.filter(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1] >= k); const f = h.length && (T.vlv[T.ix['z:' + V[h[0][0]][0].slice(3)]] || [])[0]; if (f && fl[f]) R.push([h, -Infinity, nOf(f, k)]); }
       if (sbs.length) R.push([sbs.concat(ys), -Infinity, 0]);    // サブは1台に1つまで(メインが動いている台)
     }
     for (const ui of stops) { const k = V[ui][0].split(':')[1]; const us = subUse[k]; if (!us) continue;   // メインが材料kで止まって使い切るなら、サブはkを使わない
       const BIG = 1e4; R.push([us.concat([[ui, BIG]]), -Infinity, BIG]); }
+    if (cond.subSafe) for (const [k, us] of Object.entries(subUse)) for (const [i, c] of T.rows[T.bal_row[k]][0]) {   // 12/29 サブが使う材料を、余力のあるメインが先に取らないように
+      if (c >= 0 || !V[i][0].startsWith('作:')) continue; const o = V[i][0].slice(2), sh = T.ix['共:' + o], ac = T.ix['有:' + o]; if (sh === undefined || ac === undefined) continue;
+      for (const [si] of us) { const r = V[si][0].slice(3); if (r === o) continue; const bi = V.findIndex(v => v[0] === 'サ有:' + r); if (bi < 0) continue; if (cond.subSafe === 0.5) { V.push(['嫌:' + k + ':' + o + ':' + r, 0, 1, 0, -(cond.subPen || 5)]); R.push([[[ac, 1], [bi, 1], [sh, -1], [V.length - 1, -1]], -Infinity, 1]); } else { R.push([[[ac, 1], [bi, 1], [sh, -1]], -Infinity, 1]); const st = T.ix['止:' + k + ':' + o]; if (cond.subSafe === 2 && st !== undefined) R.push([[[ac, 1], [bi, 1], [st, 1]], -Infinity, 2]); } } }
   }
   for (const pre of (cond.noVarPrefix || [])) V.forEach(v => { if (v[0].startsWith(pre)) v[2] = 0; });   // 例: '森:高速レモン:'(高速レシピ・レモンを解放していない)
   for (const nm of (cond.noVar || [])) { const i = T.ix[nm]; if (i !== undefined) V[i][2] = 0; }   // 11/25 ツールパックで解放していないもの
@@ -278,9 +290,12 @@ function apply(T, cond, allow) {
     const rbm = T.rb_vars.filter(i => V[i][0].startsWith('虹:鉱')).map(i => [i, 1]);
     if (rbm.length) R.push([rbm.concat(mine.map(([i]) => [i, -1]), e), -Infinity, 0]);
     // 推奨Lv1・2 の鉱石は電力モード(120%)だとアニモより遅い。gen は Lv の高い鉱石から順に電力にする
-    const lo = [['鉱山', '貝殻', 0.096, 0.512], ['鉱:粘土', '粘土', 0.16, 0.256], ['鉱:岩石', '岩石', 0.48, 0.24]].filter(a => T.ix[a[0]] !== undefined), ds = [];
-    for (const [nm, it, c, o] of lo) { V.push(['電遅:' + nm, 0, Infinity, 0, 0]); const d = V.length - 1; ds.push([d, -1]); const rv = T.ix['虹:' + nm]; R.push([[[d, 1], [T.ix[nm], -1]].concat(rv !== undefined ? [[rv, 1]] : []), -Infinity, 0]); if (T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([d, -c]); }
+    const dOf = {}; const lo = [['鉱山', '貝殻', 0.096, 0.512], ['鉱:粘土', '粘土', 0.16, 0.256], ['鉱:岩石', '岩石', 0.48, 0.24]].filter(a => T.ix[a[0]] !== undefined), ds = [];
+    for (const [nm, it, c, o] of lo) { V.push(['電遅:' + nm, 0, Infinity, 0, 0]); const d = V.length - 1; ds.push([d, -1]); dOf[nm] = d; const rv = T.ix['虹:' + nm]; R.push([[[d, 1], [T.ix[nm], -1]].concat(rv !== undefined ? [[rv, 1]] : []), -Infinity, 0]); if (T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([d, -c]); }
     R.push([e.concat(ds, ['鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], -1]), ['虹:鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], 1])), -Infinity, 0]);
+    if (HM) { const { hv, K } = HM;   // 電力モードの枠では人は作業できない
+      for (const nm of Object.keys(dOf)) if (hv[nm] !== undefined) R.push([[[hv[nm], 1], [T.ix[nm], -K], [dOf[nm], K]], -Infinity, 0]);
+      if (hv['鉱:銅'] !== undefined) R.push([[[hv['鉱:銅'], 1], [T.ix['鉱:銅'], -K]].concat(e.map(([i, c]) => [i, c * K]), ds.map(([i, c]) => [i, c * K])), -Infinity, 0]); }
   }
   for (const [w, it, c] of [['井戸水', '井戸水', 0.6], ['通常井戸水', '井戸水', 0.4], ['清水', '清水', 0.128]]) { const i = T.ix['電井:井:' + w]; if (i !== undefined && T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([i, -c]); }
   const rows = R.filter((r, i) => !drop.has(i));
@@ -342,9 +357,10 @@ function solveOnce(T, H, cond, allow, mode, ptMin, coinMin) {
   if (ptMin !== null && ptMin !== undefined && Object.keys(T.pts).length) extra.push([Object.entries(T.pts).map(([i, c]) => [+i, c]), ptMin, Infinity]);
   if (coinMin !== undefined && coinMin !== null) extra.push([Object.entries(T.coin).map(([i, c]) => [+i, c]), coinMin, Infinity]);
   // 12/1 ユーザー: 「計算時間の上限を伸ばす」にチェックがあれば上限なし(正確に最大まで)
-  const r = H.solve(toLP(M, obj, extra, cond.relax), cond.noLimit ? { mip_rel_gap: 1e-7 } : { mip_rel_gap: cond.gap || 1e-7, time_limit: cond.tlim || 60 });   // 12/2 gap・tlim: 買う順番の見積もり用
+  const r = H.solve(toLP(M, obj, extra, cond.relax), cond.noLimit ? { mip_rel_gap: 1e-7 } : { mip_rel_gap: cond.gap || 1e-7, time_limit: cond.tlim || 60, ...(cond.tol ? { mip_feasibility_tolerance: 1e-7 } : {}) });   // 12/2 gap・tlim: 買う順番の見積もり用
   if (r.Status === 'Time limit reached') TL = true;
   if (r.Status !== 'Optimal' && r.Status !== 'Time limit reached') return null;
+  if (r.Status !== 'Optimal' && (r.ObjectiveValue === null || !isFinite(r.ObjectiveValue))) return null;   // 1つも見つからないまま打ち切り
   const x = new Float64Array(M.V.length);
   for (const [nm, c] of Object.entries(r.Columns)) { const i = +nm.slice(1); x[i] = c.Primal; }
   const dot = d => Object.entries(d).reduce((a, [i, c]) => a + c * x[+i], 0);
@@ -370,6 +386,7 @@ function calc(T, cond, H, opt) {
   TL = false;
   const r = calc0(T, cond, H, opt); if (r) r.tl = TL;
   if (r || cond.lbOver || !hasMust(cond)) return r;
+  if (cond.occMax !== undefined && cond.occMax !== null && !calc0(T, Object.assign({}, cond, { must: [], resOff: [] }), H, { quick: true })) return null;   // 品物ではなく占有の上限が原因
   const c = lbFix(T, H, cond); if (!c || !Object.keys(c._cut).length) return null;
   const r2 = calc0(T, c, H, opt); if (r2) { r2.lbCut = c._cut; r2.tl = TL; } return r2;
 }
@@ -378,7 +395,7 @@ function calc0(T, cond, H, opt) {
   if (cond.ms && cond.msGroups && !cond.sw) {   // 11/25 メイン＋サブ: 先に切り替えなしで解いて(施設を減らすところまで)、その施設の数のままサブを足して解き直す(まとめて解くと遅い)
     const t0 = Date.now(), c0 = Object.assign({}, cond, { ms: false, msGroups: undefined });
     // 12/1 ユーザー: 「使い切りOKのサブだけ」の絞り込みでは外すのはサブ(土台の問題にない変数)だけなので、同じ土台の結果を使い回す(答えは同じ)
-    const bk = JSON.stringify([T.lv, !!opt.quick, Object.assign({}, c0, { noVarPrefix: (c0.noVarPrefix || []).filter(x => !x.startsWith('サブ:')), msOwn: undefined })]);
+    const bk = JSON.stringify([T.lv, !!opt.quick, Object.assign({}, c0, { noVarPrefix: (c0.noVarPrefix || []).filter(x => !x.startsWith('サブ:')), msOwn: undefined, subSafe: undefined, subPen: undefined })]);
     const on = opt.onStep; let base;
     if (BASEC.has(bk)) { const c = BASEC.get(bk); if (c.tl) TL = true; base = Object.assign({}, c.r); if (on) on(base.solves, base, 0.85); }
     else { const tl0 = TL; TL = false; base = calc0(T, c0, H, Object.assign({}, opt, { onStep: on ? (n, r, p) => on(n, r, p * 0.85) : undefined })); const tlb = TL; TL = tl0 || tlb;
@@ -402,9 +419,9 @@ function calc0(T, cond, H, opt) {
   let cur = caps(T, top.x); K = 1; red = 1; n++;
   ph('lexi'); const lx = solveOnce(T, H, cond, cur, 'lexi', pm, top.coin - 0.5); if (opt.onStep) opt.onStep(n, lx, 0.6);
   if (lx) cur = caps(T, lx.x);
-  ph('final'); const r0 = S(cur, 'coin', pm) || top;
+  ph('final'); let r0 = S(cur, 'coin', pm); if (!r0 || r0.coin < top.coin - 0.5) r0 = lx && lx.coin >= top.coin - 0.5 ? lx : top;
   return Object.assign(r0, { solves: n, ms: Date.now() - t0, caps: cur });
 }
-const API = { calc, solveOnce, apply, toLP, caps, prep, rbGroup };
+const API = { tl: () => TL, calc, solveOnce, apply, toLP, caps, prep, rbGroup };
 if (typeof module !== 'undefined') module.exports = API; else G.AniimoCalc = API;
 })(typeof self !== 'undefined' ? self : this);

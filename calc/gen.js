@@ -94,8 +94,7 @@ function make(S) {
     for (const [hk, note] of [['ハンモック:傘:暖', 'ヒーター(暖かい)の範囲内に置く'], ['ハンモック:傘:猛涼', 'ヒーター(猛暑)とクーラー(涼しい)の範囲が重なる所に置く(暖かいになる)'], ['ハンモック:傘:None', 'ヒーターなしでOK(時間は1.25倍)']])
       if (pyround(g(hk))) { const [to, sub] = describe('金粉の傘'); fac.push({ fac: '星降るハンモック', p: '金粉の傘', n: pyround(g(hk)), to, sub: [note, sub].filter(Boolean).join('。') }); }
     for (const wk of ['風車', '風車:低']) if (pyround(g(wk))) { const [to, sub] = describe('鱗粉'); fac.push({ fac: '花舞風車', p: wk === '風車' && lv >= 19 ? '高速レシピ・鱗粉' : '鱗粉', n: pyround(g(wk)), to, sub: ['日光ランプの範囲内に置く', sub].filter(Boolean).join('。') }); }
-    const nw = pyround(g('わたぐも') + g('わたぐも:高速'));
-    if (nw) { const [to, sub] = describe('羊毛'); fac.push({ fac: 'わたぐも草ベッド', p: pyround(g('わたぐも:高速')) ? '高速レシピ・羊毛' : '羊毛', n: nw, to, sub }); }
+    for (const [wk, p] of [['わたぐも:高速', '高速レシピ・羊毛'], ['わたぐも', '羊毛']]) if (pyround(g(wk))) { const [to, sub] = describe('羊毛'); fac.push({ fac: 'わたぐも草ベッド', p, n: pyround(g(wk)), to, sub }); }
     if (pyround(g('わたぐも:花びら'))) { const [to, sub] = describe('花びら'); fac.push({ fac: 'わたぐも草ベッド', p: '花びら', n: pyround(g('わたぐも:花びら')), to, sub }); }
     for (const [k, d, md] of [['H暖', 'ヒーター', '暖かい'], ['H猛', 'ヒーター', '猛暑'], ['C涼', 'クーラー', '涼しい'], ['C凍', 'クーラー', '凍結'], ['L', '日光ランプ', '十分な日光']])
       if (pyround(g(k))) fac.push({ fac: d, p: md, n: pyround(g(k)), to: [], sub: '環境設備' });

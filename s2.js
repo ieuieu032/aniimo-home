@@ -37,8 +37,8 @@
 }catch(e){} })();
 // 描き直しで消えた操作部品へフォーカスを戻す(キーボード・読み上げ用)
 (function(){ const v=document.getElementById("view"); if(!v) return; let key="";
-  const keyOf=e=>{ if(e.id) return "#"+CSS.escape(e.id); const d=[...e.attributes].filter(a=>a.name.startsWith("data-")).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join(""); return d?e.tagName.toLowerCase()+d:""; };
+  const keyOf=e=>{ if(e.matches(".cxgo .cxmsg")) return "#cx-go"; if(e.id) return "#"+CSS.escape(e.id); const d=[...e.attributes].filter(a=>a.name.startsWith("data-")).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join(""); return d?e.tagName.toLowerCase()+d:""; };
   v.addEventListener("focusin",e=>{ key=keyOf(e.target); });
   v.addEventListener("focusout",e=>{ const t=e.target; setTimeout(()=>{ if(t.isConnected&&!v.contains(document.activeElement)) key=""; }); });
-  new MutationObserver(()=>{ if(!key||document.activeElement!==document.body) return; const t=v.querySelector(key); if(t){ t.focus({preventScroll:true}); if(t.matches("input[type=text],input[type=search]")) t.setSelectionRange(t.value.length,t.value.length); } }).observe(v,{childList:true,subtree:true});
+  new MutationObserver(()=>{ if(!key||document.activeElement!==document.body) return; let t=v.querySelector(key); if((t&&t.disabled&&key==="#cx-go")||(!t&&key==="#cx-stop")){ t=v.querySelector(".cxgo .cxmsg"); if(t) t.tabIndex=-1; } if(t){ t.focus({preventScroll:true}); if(t.matches("input[type=text],input[type=search]")) t.setSelectionRange(t.value.length,t.value.length); } }).observe(v,{childList:true,subtree:true});
 })();
