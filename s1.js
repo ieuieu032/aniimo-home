@@ -75,7 +75,7 @@ function cxTree(it,own){const out=[]; (function go(k,d,mul){const ins=CXINS[k]; 
 function cxCond(){const lv=state.lv; if(!CX.cond[lv]) CX.cond[lv]=cxDefault(lv); const c=CX.cond[lv], nm=(typeof CXNOMAKE!=="undefined"&&CXNOMAKE[lv])||[]; if(nm.length&&Array.isArray(c.must)&&c.must.some(x=>nm.includes(x))) c.must=c.must.map(x=>nm.includes(x)?"":x); return c;}   // 12/1 前に保存した条件に作れない素材があっても外す
 function cxKeyOf(lv,c){ const cn=v=>{ if(Array.isArray(v)) return v.map(x=>x&&typeof x==="object"?cn(x)||{}:x); if(v&&typeof v==="object"){ const o={}; for(const k of Object.keys(v).sort()){ const w=v[k]&&typeof v[k]==="object"?cn(v[k]):v[k]; if(w!==undefined&&w!==false&&!(w&&typeof w==="object"&&!Object.keys(w).length)) o[k]=w; } return Object.keys(o).length?o:undefined; } return v; };
   const o=Object.assign({},c), e=cxEv(c); o.evA=e[0]; o.evB=e[1]; delete o.slots; o.must=(c.must||[]).filter(Boolean); for(const k of ["sw","ms","msOwn","swMax","occ","human","prb","has","pl"]) if(!o[k]||o[k]==="0") delete o[k]; if(!o.sw) delete o.swMax; if(o.sw||!o.ms) delete o.msOwn;
-  o.rb=Object.fromEntries(Object.entries(c.rb||{}).filter(a=>+a[1])); o.sp=((CXMETA[lv]||{}).sp||[]).filter(n=>!(c.sp||{})[n]).sort(); o.tp=Object.entries(c.tp||{}).filter(a=>a[1]===false).map(a=>a[0]).sort(); if(o.hum2&&!o.hum2.some(x=>+x>0)) delete o.hum2; const dv=o.dev&&Object.keys(o.dev).sort().map(k=>k+":"+o.dev[k]); if(dv&&dv.length) o.dev=dv; else delete o.dev;
+  o.rb=Object.fromEntries(Object.entries(c.rb||{}).filter(a=>+a[1])); o.sp=((CXMETA[lv]||{}).sp||[]).filter(n=>(c.sp||{})[n]===false).sort(); o.tp=Object.entries(c.tp||{}).filter(a=>a[1]===false).map(a=>a[0]).sort(); if(o.hum2&&!o.hum2.some(x=>+x>0)) delete o.hum2; const dv=o.dev&&Object.keys(o.dev).sort().map(k=>k+":"+o.dev[k]); if(dv&&dv.length) o.dev=dv; else delete o.dev;
   return lv+"|"+JSON.stringify(cn(o)); }
 function cxKey(){return cxKeyOf(state.lv,cxCond());}
 // 11/25 ユーザー: その他の条件(施設を1台ずつ「なし〜最大Lv」、畑・森・鉱山は Lv ごとの数。環境設備の台数。発電ポールのLv。ツールパックのレシピ)
@@ -172,7 +172,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc0102c"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc0102d"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -260,7 +260,7 @@ function cxMoreUI(c,m){ const fl=m.fl||[]; if(!fl.length&&!m.sp.length&&!(m.tp||
   if(m.dev.length) h+=`<fieldset class="cxset"><legend>環境設備</legend>${m.dev.map(([k,nm,n])=>{ const cur=(c.dev||{})[k]===undefined?n:+c.dev[k]; return `<label class="cxrow cxrbrow"><span>${esc(nm)}${cur===n?MXT:""}</span> <select data-cxdev="${k}">${Array.from({length:n+1},(_,i)=>n-i).map(v=>`<option value="${v}"${cur===v?" selected":""}>${v?v+"台":"未購入"}</option>`).join("")}</select></label>`; }).join("")}</fieldset>`;
   if(m.hum){ const hv=+c.human||0; h+=`<fieldset class="cxset"><legend>プレイヤーの放置作業</legend><p class="cxflh">1日に水汲み・採掘を放置できる時間</p><label class="cxrow cxrbrow"><span>キャラ1</span> <select id="cx-human">${[0,1,2,3,4,6,8,10,12,15,18,24].map(n=>`<option value="${n}"${hv===n?" selected":""}>${n?n+"時間":"しない"}</option>`).join("")}</select></label>${(c.hum2||[]).map((v,i)=>`<div class="cxrow cxrbrow hum2r"><span>キャラ${i+2}</span><span class="hum2c"><select data-hum2="${i}">${[1,2,3,4,6,8,10,12,15,18,24].map(n=>`<option value="${n}"${+v===n?" selected":""}>${n}時間</option>`).join("")}</select> <button type="button" class="hum2del" data-hum2del="${i}">外す</button></span></div>`).join("")}${(c.hum2||[]).length<4?`<button type="button" class="cxbtn2 hum2add" id="cx-hum2add">キャラを追加</button>`:""}<p class="foot" style="margin:0">寝ている間や出かけている間など、ゲームを起動したまま自分のキャラに井戸の水汲みや鉱山の採掘をさせておける時間です。${IBH(`<span class="ibp">キャラはアニモと一緒に作業します。どの井戸・鉱山で作業するのがいいかも計算します。</span><span class="ibp">ほかのキャラにも作業させるときは「キャラを追加」で、キャラごとの時間を選べます。同じ井戸・鉱山に何人でも入れる前提です。</span>`)}</p></fieldset>`; }   // 11/26 ユーザー
   if(m.sp.length||(m.tp||[]).length){ h+=`<fieldset class="cxset"><legend>解放しているレシピ${(cxTpOff(c).length||Object.values(c.sp||{}).some(v=>!v))?"":` <span class="tag mx">すべて解放</span>`}${IBH(`<span class="ibp">チェックを外したレシピは使わずに計算します。まだ解放していないレシピは外してください。</span>`)}</legend>`;
-    if(m.sp.length) h+=`<p class="cxflh">レシピノートなどで解放するもの</p>`+m.sp.map(n=>`<label class="unlk"><input type="checkbox" data-cxsp="${esc(n)}"${c.sp[n]?" checked":""}> ${esc(n)}</label>`).join("");
+    if(m.sp.length) h+=`<p class="cxflh">レシピノートなどで解放するもの</p>`+m.sp.map(n=>`<label class="unlk"><input type="checkbox" data-cxsp="${esc(n)}"${(c.sp||{})[n]!==false?" checked":""}> ${esc(n)}</label>`).join("");
     if((m.tp||[]).length) h+=`<p class="cxflh">改造ツールパック(モジュール)で解放するもの</p>`+m.tp.map(([n])=>`<label class="unlk"><input type="checkbox" data-cxtp="${esc(n)}"${(c.tp||{})[n]===false?"":" checked"}> ${esc(n)}</label>`).join("");
     h+=`</fieldset>`; }
   if(cxMoreChanged(c)) h+=`<button type="button" class="cxbtn2" id="cx-morereset">その他の条件を最初に戻す</button>`;
@@ -318,7 +318,7 @@ function cxMakeCond(c,lv0){   // 12/2 下の「買う順番」でも、施設の
   cond.noVar=[]; for(const [nm,vs] of m.tp||[]) if((c.tp||{})[nm]===false) cond.noVar.push(...vs);
   const ms=c.must.filter(Boolean); if(ms.length) cond.must=ms.map(it=>{const sum={}; for(const [k,d,mul,o] of cxTree(it,c.own[it]||{})) if(o) sum[k]=(sum[k]||0)+mul; return {item:it, perDay:40, owned:Object.entries(sum)};});
   if(cond.must) cond.resOff=[...new Set(cond.must.flatMap(x=>x.owned.map(o=>o[0])))];   // 11/24 ユーザー: 持っている材料は取り合いの余りを残さなくてよい
-  for(const n of m.sp) if(!c.sp[n]){const k=CXSP[n]; if(k==="作") cond.noRecipe.push(n); else cond.noVarPrefix.push(k);}
+  for(const n of m.sp) if((c.sp||{})[n]===false){const k=CXSP[n]; if(k==="作") cond.noRecipe.push(n); else cond.noVarPrefix.push(k);}
   return cond; }
 // ===== 12/2 ユーザー: 施設を買う・Lvを上げる順番 =====
 // 12/2 ユーザー: 施設を買う・Lvを上げる順番(キャンパーLvアップが一番早くなる順)を調べる。
@@ -524,7 +524,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc0102c")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc0102d")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -613,7 +613,7 @@ function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===c
 function cxRender(){ if(state.cx) render(); }   // おすすめの配置を見ている間は描き直さない(戻ったときに結果が出る)
 function cxRun(tol){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(), t0=tol===1?CX.t0:0; if(t0) cond.tol=true; CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc0102c"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc0102d"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return; CX.idle=0; const render=cxRender;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
