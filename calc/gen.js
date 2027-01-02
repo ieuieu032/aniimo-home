@@ -78,23 +78,26 @@ function make(S) {
       if (rows.length) areas.push([title, rows]);
     }
     let fac = [];
-    for (const [pk, note] of [['砂城:真珠:暖', 'ヒーター(暖かい)の範囲内に置く'], ['砂城:真珠:猛涼', 'ヒーター(猛暑)とクーラー(涼しい)の範囲が重なる所に置く(暖かいになる)'], ['砂城:真珠:None', 'ヒーターなしでOK(時間は1.25倍)'], ['砂城:真珠:旧', 'ヒーターなしでOK(時間は1.25倍)']]) {
+    for (const [pk, note] of [['砂城:真珠:暖', 'ヒーター(暖かい)の範囲内に置く'], ['砂城:真珠:猛涼', 'ヒーター(猛暑)とクーラー(涼しい)の範囲が重なる所に置く(「暖かい」になる)'], ['砂城:真珠:None', 'ヒーターなしでOK(時間は1.25倍)'], ['砂城:真珠:旧', 'ヒーターなしでOK(時間は1.25倍)']]) {
       if (pyround(g(pk))) { const [to, sub] = describe('真珠');
         if (lv >= S.PEARL_FAST_LV && pk !== '砂城:真珠:旧') { fac.push({ fac: '潮の砂城', p: '高速レシピ・真珠', n: pyround(g(pk)), to, sub: [note, sub].filter(Boolean).join('。') }); continue; }   // 12/11 高速レシピ・真珠も暖かいが必要
         fac.push({ fac: '潮の砂城', p: '真珠', n: pyround(g(pk)), to, sub: [note, sub].filter(Boolean).join('。') }); } }
-    for (const [sk, note] of [['砂城:ソフト:凍', 'クーラー(凍結)の範囲内に置く'], ['砂城:ソフト:None', 'クーラーなしでOK(時間は2倍)']])   // 12/12 ソフトクリーム(ジェリーギョ・ジュレリーナ・ジュレジュレ専用)
-      if (pyround(g(sk))) { const [to, sub] = describe('ソフトクリーム'); fac.push({ fac: '潮の砂城', p: 'ソフトクリーム', n: pyround(g(sk)), to, sub: [note, sub].filter(Boolean).join('。') }); }
+    for (const [sk, note] of [['砂城:速ソフト:凍', 'クーラー(凍結)の範囲内に置く'], ['砂城:速ソフト:None', 'クーラーなしでOK(時間は2倍)'], ['砂城:ソフト:凍', 'クーラー(凍結)の範囲内に置く'], ['砂城:ソフト:None', 'クーラーなしでOK(時間は2倍)']])   // 12/12 ソフトクリーム(ジェリーギョ・ジュレリーナ・ジュレジュレ専用)
+      if (pyround(g(sk))) { const [to, sub] = describe('ソフトクリーム'); fac.push({ fac: '潮の砂城', p: sk.includes('速') ? '高速レシピ・ソフトクリーム' : 'ソフトクリーム', n: pyround(g(sk)), to, sub: [note, sub].filter(Boolean).join('。') }); }
+    for (const [k, f, p, it] of [['砂城:速綺羅', '潮の砂城', '高速レシピ・綺羅貝のかけら', '綺羅貝のかけら'], ['砂城:綺羅', '潮の砂城', '綺羅貝のかけら', '綺羅貝のかけら'], ['ミツドリ:ハチミツ', 'ミツドリハウス', 'ハチミツ', 'ハチミツ']])   // 1/2 Lv.24〜
+      if (pyround(g(k))) { const [to, sub] = describe(it); fac.push({ fac: f, p, n: pyround(g(k)), to, sub }); }
     if (pyround(g('砂城:交互'))) fac.push({ fac: '潮の砂城', p: '高速レシピ・海塩と真珠を交互に', n: 1, to: [], sub: '潮の砂城が1つなので、高速レシピ・海塩と真珠を交互に作る(真珠はヒーターなしでOK)' });
     if (pyround(g('砂城'))) { const [to, sub] = describe('海塩'); fac.push({ fac: '潮の砂城', p: lv >= 8 ? '高速レシピ・海塩' : '海塩', n: pyround(g('砂城')), to, sub }); }
     if (pyround(g('砂城:低'))) { const [to, sub] = describe('海塩'); fac.push({ fac: '潮の砂城', p: '海塩', n: pyround(g('砂城:低')), to, sub }); }
     if (pyround(g('ミツドリ'))) { const [to, sub] = describe('香晶'); fac.push({ fac: 'ミツドリハウス', p: lv >= 11 ? '高速レシピ・香晶' : '香晶', n: pyround(g('ミツドリ')), to, sub }); }
     if (pyround(g('ミツドリ:低'))) { const [to, sub] = describe('香晶'); fac.push({ fac: 'ミツドリハウス', p: '香晶', n: pyround(g('ミツドリ:低')), to, sub }); }
-    for (const [hk, note] of [['ハンモック:涼', 'クーラー(涼しい)の範囲内に置く'], ['ハンモック:暖凍', 'ヒーター(暖かい)とクーラー(凍結)の範囲が重なる所に置く(涼しいになる)'], ['ハンモック:None', 'クーラーなしでOK(時間は1.25倍)']])
+    for (const [hk, note] of [['ハンモック:涼', 'クーラー(涼しい)の範囲内に置く'], ['ハンモック:暖凍', 'ヒーター(暖かい)とクーラー(凍結)の範囲が重なる所に置く(「涼しい」になる)'], ['ハンモック:None', 'クーラーなしでOK(時間は1.25倍)']])
       if (pyround(g(hk))) { const [to, sub] = describe('星'); fac.push({ fac: '星降るハンモック', p: '星', n: pyround(g(hk)), to, sub: [note, sub].filter(Boolean).join('。') }); }
-    for (const [hk, note] of [['ハンモック:傘:暖', 'ヒーター(暖かい)の範囲内に置く'], ['ハンモック:傘:猛涼', 'ヒーター(猛暑)とクーラー(涼しい)の範囲が重なる所に置く(暖かいになる)'], ['ハンモック:傘:None', 'ヒーターなしでOK(時間は1.25倍)']])
+    for (const [hk, note] of [['ハンモック:傘:暖', 'ヒーター(暖かい)の範囲内に置く'], ['ハンモック:傘:猛涼', 'ヒーター(猛暑)とクーラー(涼しい)の範囲が重なる所に置く(「暖かい」になる)'], ['ハンモック:傘:None', 'ヒーターなしでOK(時間は1.25倍)']])
       if (pyround(g(hk))) { const [to, sub] = describe('金粉の傘'); fac.push({ fac: '星降るハンモック', p: '金粉の傘', n: pyround(g(hk)), to, sub: [note, sub].filter(Boolean).join('。') }); }
     for (const wk of ['風車', '風車:低']) if (pyround(g(wk))) { const [to, sub] = describe('鱗粉'); fac.push({ fac: '花舞風車', p: wk === '風車' && lv >= 19 ? '高速レシピ・鱗粉' : '鱗粉', n: pyround(g(wk)), to, sub: ['日光ランプの範囲内に置く', sub].filter(Boolean).join('。') }); }
     for (const [wk, p] of [['わたぐも:高速', '高速レシピ・羊毛'], ['わたぐも', '羊毛']]) if (pyround(g(wk))) { const [to, sub] = describe('羊毛'); fac.push({ fac: 'わたぐも草ベッド', p, n: pyround(g(wk)), to, sub }); }
+    if (pyround(g('わたぐも:速花びら'))) { const [to, sub] = describe('花びら'); fac.push({ fac: 'わたぐも草ベッド', p: '高速レシピ・花びら', n: pyround(g('わたぐも:速花びら')), to, sub }); }
     if (pyround(g('わたぐも:花びら'))) { const [to, sub] = describe('花びら'); fac.push({ fac: 'わたぐも草ベッド', p: '花びら', n: pyround(g('わたぐも:花びら')), to, sub }); }
     for (const [k, d, md] of [['H暖', 'ヒーター', '暖かい'], ['H猛', 'ヒーター', '猛暑'], ['C涼', 'クーラー', '涼しい'], ['C凍', 'クーラー', '凍結'], ['L', '日光ランプ', '十分な日光']])
       if (pyround(g(k))) fac.push({ fac: d, p: md, n: pyround(g(k)), to: [], sub: '環境設備' });
@@ -181,7 +184,7 @@ function make(S) {
     const L = S.LEVEL[lv];
     const feff = k => { const [, t, md] = k.split(':'); const env = S.FOREST[t][5]; if (md === 'None') return effNone(env); return effCov(env, COMBO[md] || md) || 0.0; };
     let frw = S.FROSTW ? S.FROSTW[lv] : 0;   // 12/23 森のLvの条件があるとき: スノーパインはLvの低い森に植えるものとして数える
-    if (opt.fl && opt.fl['森']) { const W = [0, 1 / 8, 8 / 30, 21 / 30, 47 / 30, 75 / 30, 122 / 30], np = Math.round(xs.filter(([k]) => k.startsWith('森:椒:')).reduce((a, [, v]) => a + v, 0));
+    if (opt.fl && opt.fl['森']) { const W = [0, 1 / 8, 8 / 30, 21 / 30, 47 / 30, 75 / 30, 122 / 30, 197 / 30], np = Math.round(xs.filter(([k]) => k.startsWith('森:椒:')).reduce((a, [, v]) => a + v, 0));
       const low = opt.fl['森'].filter(l => l > 0).sort((x, y) => x - y).slice(0, Math.max(1, np)); if (low.length) frw = low.reduce((a, l) => a + (W[l] || 0), 0) / low.length; }
     let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * (t === '椒' && S.FROSTW ? frw : S.FOREST[t][2] / S.FOREST[t][3]) * feff(k); }   // 12/10 スノーパインの木材は最大木材と同じ
     const ore = pyround(g('鉱:銀')) * 165 / 25 + pyround(g('鉱:宝石')) * 122 / 25 + pyround(g('鉱:石英')) * S.MINE_QUARTZ[1] + pyround(g('鉱:銅')) * S.MINE_COPPER[1] + pyround(g('鉱山')) * S.MINE_SHELL[1] + pyround(g('鉱:岩石')) * 3 / 6.25 + pyround(g('鉱:粘土')) * 16 / 17.857 + rbOre(g) - ((opt && opt.oreCut) || 0);   // 12/25 Lv.12〜14 で推奨Lvの低い鉱石を電力モードにした分は遅い
@@ -191,7 +194,7 @@ function make(S) {
     const R_ = k => pyround(g(k));
     const facs = { mine: nmine, well: pyround(['井:井戸水', '井:通常井戸水', '井:清水', '井:高速清水', '井:深層湧水', '井:高速深層湧水', '井:天然鉱泉', '井:高速天然鉱泉', '井:雪解けの冷泉', '井:高速雪解けの冷泉'].reduce((a, k) => a + g(k), 0)), windmill: R_('風車') + R_('風車:低'),
       hammock: pyround(['ハンモック:None', 'ハンモック:涼', 'ハンモック:暖凍', 'ハンモック:傘:None', 'ハンモック:傘:暖', 'ハンモック:傘:猛涼'].reduce((a, k) => a + g(k), 0)),
-      salt: pyround(['砂城', '砂城:真珠:None', '砂城:真珠:暖', '砂城:真珠:猛涼', '砂城:交互', '砂城:低', '砂城:真珠:旧', '砂城:ソフト:None', '砂城:ソフト:凍'].reduce((a, k) => a + g(k), 0)), mitsu: R_('ミツドリ') + R_('ミツドリ:低'), wata: pyround(g('わたぐも') + g('わたぐも:高速') + g('わたぐも:花びら')),
+      salt: pyround(['砂城', '砂城:真珠:None', '砂城:真珠:暖', '砂城:真珠:猛涼', '砂城:交互', '砂城:低', '砂城:真珠:旧', '砂城:ソフト:None', '砂城:ソフト:凍', '砂城:速ソフト:None', '砂城:速ソフト:凍', '砂城:綺羅', '砂城:速綺羅'].reduce((a, k) => a + g(k), 0)), mitsu: R_('ミツドリ') + R_('ミツドリ:低') + R_('ミツドリ:ハチミツ'), wata: pyround(g('わたぐも') + g('わたぐも:高速') + g('わたぐも:花びら') + g('わたぐも:速花びら')),
       heat: pyround(g('H暖') + g('H猛')), cool: pyround(g('C涼') + g('C凍')), lamp: R_('L') };
     if (lv >= 15) { facs.pole = R_('電:ポール'); facs.mine_animo = pyround(g('鉱:銀') + g('鉱:宝石') + g('鉱:銅') + g('鉱:石英') + g('鉱山') + g('鉱:岩石') + g('鉱:粘土') - g('電:鉱4') - g('電:鉱5')); }
     return { coin: r.coin, pts, occ, areas, food, proc, rawsell, rawd, wood, ore, woodT: L.wood_req ? L.wood_req / wood / 60 : 0, oreT: L.ore_req ? L.ore_req / ore / 60 : 0, facs, removed: null };
@@ -203,9 +206,10 @@ function make(S) {
       if (f === '鉱山' && r.p in S.RB_MINEKEY) k = pyround(x.get('虹:' + S.RB_MINEKEY[r.p]) || 0);
       else if (f === '井戸' && r.p in S.RB_WELLKEY) k = pyround(x.get('虹:' + S.RB_WELLKEY[r.p]) || 0);
       else if (f in S.RB_FULL) {   // 11/27 持っている数で一部だけ虹色のこともある → レシピごとの虹の台数(同じレシピの行が続くときは前から)
-        const p = r.p || '', sel = f === '潮の砂城' ? (kk => p.includes('真珠') === kk.includes('真珠') && p.includes('ソフト') === kk.includes('ソフト')) : f === '星降るハンモック' ? (kk => p.includes('傘') === kk.includes('傘'))
+        const p = r.p || '', sel = f === '潮の砂城' ? (kk => p.includes('真珠') === kk.includes('真珠') && p.includes('ソフト') === kk.includes('ソフト') && p.includes('綺羅') === kk.includes('綺羅')) : f === 'ミツドリハウス' ? (kk => p === 'ハチミツ' && kk.includes('ハチミツ')) : f === '星降るハンモック' ? (kk => p.includes('傘') === kk.includes('傘'))
           : f === 'わたぐも草ベッド' ? (kk => p.includes('花びら') ? kk.includes('花びら') : p.includes('高速') ? kk.includes(':高速') : kk === '虹:わたぐも') : (() => true);
-        let tot = 0; for (const [kk, v] of xs) if (kk.startsWith(S.RB_FULL[f]) && sel(kk)) tot += v;
+        const two = f === '潮の砂城' ? (/ソフト|綺羅/.test(p) ? true : p.includes('真珠') ? lv >= S.PEARL_FAST_LV : lv >= 8) : f === '花舞風車' ? lv >= 19 : p.includes('花びら'), low = kk => /ソフト|綺羅|花びら/.test(kk) ? !kk.includes(':速') : /:(低|旧)$/.test(kk);
+        let tot = 0; for (const [kk, v] of xs) if (kk.startsWith(S.RB_FULL[f]) && sel(kk) && (!two || p.includes('高速') !== low(kk))) tot += v;
         const key = f + '|' + p, used = rbUsed[key] || 0; k = Math.max(0, Math.min(r.n, pyround(tot) - used)); rbUsed[key] = used + k; }
       else if (f === 'パチパチ発電ポール' && lv >= 20) k = r.n;
       if (k) r.rb = k; }

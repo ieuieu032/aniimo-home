@@ -10,7 +10,7 @@ const CAPV = {
   mine: ['鉱山', '鉱:岩石', '鉱:粘土', '鉱:銅', '鉱:石英', '鉱:宝石', '鉱:銀'],
   well: ['井:井戸水', '井:通常井戸水', '井:清水', '井:高速清水', '井:深層湧水', '井:高速深層湧水', '井:天然鉱泉', '井:高速天然鉱泉', '井:雪解けの冷泉', '井:高速雪解けの冷泉'],
   hammock: ['ハンモック:None', 'ハンモック:涼', 'ハンモック:暖凍', 'ハンモック:傘:None', 'ハンモック:傘:暖', 'ハンモック:傘:猛涼'],
-  salt: ['砂城', '砂城:真珠:None', '砂城:真珠:暖', '砂城:真珠:猛涼', '砂城:低', '砂城:真珠:旧', '砂城:ソフト:None', '砂城:ソフト:凍'], mitsu: ['ミツドリ', 'ミツドリ:低'], wata: ['わたぐも', 'わたぐも:高速', 'わたぐも:花びら'],
+  salt: ['砂城', '砂城:真珠:None', '砂城:真珠:暖', '砂城:真珠:猛涼', '砂城:低', '砂城:真珠:旧', '砂城:ソフト:None', '砂城:ソフト:凍', '砂城:速ソフト:None', '砂城:速ソフト:凍', '砂城:綺羅', '砂城:速綺羅'], mitsu: ['ミツドリ', 'ミツドリ:低', 'ミツドリ:ハチミツ'], wata: ['わたぐも', 'わたぐも:高速', 'わたぐも:花びら', 'わたぐも:速花びら'],
   heat: ['H暖', 'H猛'], cool: ['C涼', 'C凍'], lamp: ['L'], windmill: ['風車', '風車:低'] };
 // 11/25 ユーザー: 施設を1台ずつ「なし〜最大Lv」。cond.fl = {施設名: [1台ずつのLv(0=なし)]}。台数の上限(al_)の印 ↔ 施設名
 const FLK = { mine: '鉱山', well: '井戸', salt: '潮の砂城', mitsu: 'ミツドリハウス', wata: 'わたぐも草ベッド', hammock: '星降るハンモック', windmill: '花舞風車' };
@@ -307,16 +307,16 @@ function apply(T, cond, allow) {
 }
 function rbGroup(nm) {   // 11/23 虹色の変数名 → 置けるアニモが同じ施設のグループ
   if (nm.startsWith('鉱')) return 'mine'; if (nm.startsWith('井')) return 'well';
-  if (nm.startsWith('砂城:真珠')) return 'salt_pearl'; if (nm.startsWith('砂城:ソフト')) return 'salt_soft';   // 12/12 ソフトクリームはジュレ系専用
+  if (nm.startsWith('砂城:真珠')) return 'salt_pearl'; if (/^砂城:速?ソフト/.test(nm)) return 'salt_soft'; if (/^砂城:速?綺羅/.test(nm)) return 'salt_conch'; if (nm.startsWith('ミツドリ:ハチミツ')) return 'mitsu_honey';   // 12/12 ソフトクリームはジュレ系専用
   if (nm.startsWith('砂城')) return 'salt';
   if (nm.startsWith('ハンモック:傘')) return 'hammock_cap';   // 11/24 金粉の傘はゼニマクラ専用なので星と分ける
-  if (nm.startsWith('ハンモック')) return 'hammock'; if (nm.startsWith('わたぐも:花びら')) return 'wata_petal';
+  if (nm.startsWith('ハンモック')) return 'hammock'; if (/^わたぐも:速?花びら/.test(nm)) return 'wata_petal';
   if (nm.startsWith('わたぐも')) return 'wata'; if (nm.startsWith('風車')) return 'windmill'; return 'other';
 }
 function rbKey(nm) {   // 虹色の変数名 → 施設の印
   if (nm.startsWith('鉱')) return 'mine'; if (nm.startsWith('井') || nm.startsWith('電井')) return 'well';
   if (nm.startsWith('砂城')) return 'salt'; if (nm.startsWith('ハンモック')) return 'hammock';
-  if (nm.startsWith('わたぐも')) return 'wata'; if (nm.startsWith('風車')) return 'windmill'; return 'other';
+  if (nm.startsWith('わたぐも')) return 'wata'; if (nm.startsWith('ミツドリ')) return 'mitsu'; if (nm.startsWith('風車')) return 'windmill'; return 'other';
 }
 function fmt(x) { return Number.isInteger(x) ? String(x) : x.toPrecision(12).replace(/\.?0+(e|$)/, '$1'); }
 function toLP(M, obj, extra, relax) {   // 12/2 relax: 整数の条件を外す(買う順番の見積もり用)

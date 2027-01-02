@@ -1,17 +1,19 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=fc1230a', 'simchk.js?v=fc1230a', 'calc.js?v=fc1230a', 'gen.js?v=fc1230a', 'post.js?v=fc1230a', 'envlay.js?v=fc1230a', 'envneat.js?v=fc1230a');
+importScripts('highs.js?v=fc0102b', 'simchk.js?v=fc0102b', 'calc.js?v=fc0102b', 'gen.js?v=fc0102b', 'post.js?v=fc0102b', 'envlay.js?v=fc0102b', 'envneat.js?v=fc0102b');
 let H = null, S = null, GEN = null, POST = null, SIM = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1230a')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=fc0102b')).arrayBuffer();
     H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=fc1230a')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); SIM = AniimoSim.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=fc0102b')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); SIM = AniimoSim.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1230a`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc0102b`)).json(); return TPL[lv]; }
 // 12/25 Lv.12〜14 で推奨Lvの低い鉱石を電力モードにした枠は、アニモより遅い → 鉱砂から引く分
 function oreCut(r) { const W = { '電遅:鉱山': 0.512, '電遅:鉱:粘土': 0.256, '電遅:鉱:岩石': 0.24 }; let c = 0; (r.names || []).forEach((n, k) => { if (W[n]) c += W[n] * r.x[k]; }); return c; }
 function pwSlow(r) { const o = {}; (r.names || []).forEach((n, k) => { const p = { '電遅:鉱山': '貝殻', '電遅:鉱:粘土': '粘土', '電遅:鉱:岩石': '岩石' }[n]; if (p) o[p] = Math.round(r.x[k]); }); return o; }
 function toPage(T, r, lv, cond) {
   const xs = []; T.vars.forEach((v, k) => { if (Math.abs(r.x[k]) > 1e-6) xs.push([v[0], r.x[k]]); });
+  const rawM = (cond.must || []).map(m => m.item).filter(i => !(i in S.INS)), mset = new Set((cond.must || []).map(m => m.item));
+  if (rawM.length) for (const q of xs) { const m = q[0].match(/^(?:作|サブ):(.+)$/); if (!m || mset.has(m[1]) || !rawM.some(i => (S.INS[m[1]] || {})[i])) continue; const d = Math.floor(q[1] * 1440 + 1e-4); if (d >= 1) q[1] = (d + 1e-5) / 1440; }
   const sw = cond.sw ? Object.fromEntries(xs.filter(([k]) => k.startsWith('z:')).map(([k, v]) => [k.slice(2), v])) : null;
   const mx = {}; if (cond.fl) for (const [f, ls] of Object.entries(cond.fl)) mx[f] = Math.max(0, ...ls);   // 11/25 施設Lvの条件
   const ms = cond.ms ? { sub: {}, sec: {}, z: {} } : null;   // サブの量(1日の個数)と、アニモの台の1個あたりの秒(全速)
@@ -32,7 +34,7 @@ function toPage(T, r, lv, cond) {
   return page;
 }
 // 11/24 ユーザー: 組めないときは原因を出す。必ず含める品物の材料のうち、取り合いの余りを外すと組めるものを探す(切り替えなしのとき)
-function why(T, cond) {
+function why(T, cond, PH) {
   if (cond.sw || !Array.isArray(cond.must) || !cond.must.length) return [];
   const tree = (it, acc) => { for (const k of Object.keys(S.INS[it] || {})) if (!acc.has(k)) { acc.add(k); tree(k, acc); } return acc; };
   const use = {}; for (const m of cond.must) for (const k of tree(m.item, new Set([m.item]))) (use[k] = use[k] || []).push(m.item);
@@ -40,10 +42,10 @@ function why(T, cond) {
   const out = [];
   for (const k of Object.keys(use)) { if (!has.has(k) && !T.vars.some(v => v[0].startsWith('止:' + k + ':'))) continue;
     const c = Object.assign({}, cond, { resOff: (cond.resOff || []).concat([k]) });
-    if (AniimoCalc.calc(T, c, H, { quick: true })) { out.push([k, use[k].filter(x => x !== k), 'res']); continue; }   // 余りを残せないだけ(持っている材料にチェックで解決)
-    if (AniimoCalc.calc(T, Object.assign({}, c, { stopOff: [k] }), H, { quick: true })) out.push([k, use[k].filter(x => x !== k), 'stop']); }   // 切り替えなしだと台が材料切れで止まる
+    if (AniimoCalc.calc(T, c, H, { quick: true, onPhase: PH })) { out.push([k, use[k].filter(x => x !== k), 'res']); continue; }   // 余りを残せないだけ(持っている材料にチェックで解決)
+    if (AniimoCalc.calc(T, Object.assign({}, c, { stopOff: [k] }), H, { quick: true, onPhase: PH })) out.push([k, use[k].filter(x => x !== k), 'stop']); }   // 切り替えなしだと台が材料切れで止まる
   // 11/27 切り替えないと組めない(1台で2つ以上のレシピが要る)ときは、それを伝える
-  if (!out.length && !cond.sw && AniimoCalc.calc(T, Object.assign({}, cond, { sw: true, ms: false, msGroups: undefined, swGroups: undefined }), H, { quick: true })) out.push(['', [], 'sw']);
+  if (!out.length && !cond.sw && AniimoCalc.calc(T, Object.assign({}, cond, { sw: true, ms: false, msGroups: undefined, swGroups: undefined }), H, { quick: true, onPhase: PH })) out.push(['', [], 'sw']);
   return out;
 }
 // 12/2 切り替えの上限・メイン＋サブのグループ(計算の前に cond に足す)
@@ -87,7 +89,7 @@ function foodLost(o) {
 onmessage = async (e) => {
   if (e.data && e.data.type === 'rate') return rates(e);
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1230a')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc0102b')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
       // 12/3 決まった形で組み立てる(設備を一列・格子に、物は設備のまわりの格子に)。入らなければ今までの探し方
       const o = e.data.opt || {}; let r = ENVNEAT.solveNeat(H, e.data.devs, e.data.groups, { maxMs: o.maxMs || 20000, alt: o.alt || 0 });
       if (!r) r = ENVLAY.compose(H, e.data.devs, e.data.groups, { maxMs: 20000 });   // 12/23 重なる2台の位置を全部試す
@@ -103,9 +105,9 @@ onmessage = async (e) => {
     let full = AniimoCalc.calc(T, cond, H, { onStep: (n, r, p) => postMessage({ id, type: 'step', n, p }), onPhase: PH }); let anyTL = !!(full && full.tl);   // 11/22 ユーザー: 仮の結果は出さない
     if (!full && AniimoCalc.tl()) { postMessage({ id, type: 'none', why: [], tl: true }); return; }   // 12/29 時間の上限までに1つも見つからなかった
     if (!full) {   // 11/27 占有アニモの上限で組めないときは、この条件で組める一番少ない数を探して伝える
-      let occMin; if (cond.occMax !== undefined && cond.occMax !== null) { const c0 = Object.assign({}, cond); delete c0.occMax; const r0 = AniimoCalc.calc(T, c0, H, { quick: true });
-        if (r0) { let lo = cond.occMax + 1, hi = Math.round(r0.occ); while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (AniimoCalc.calc(T, Object.assign({}, cond, { occMax: mid }), H, { quick: true })) hi = mid; else lo = mid + 1; } occMin = hi; } }
-      postMessage({ id, type: 'none', why: occMin ? [] : why(T, cond), occMin }); return; }
+      let occMin; if (cond.occMax !== undefined && cond.occMax !== null) { const c0 = Object.assign({}, cond); delete c0.occMax; const r0 = AniimoCalc.calc(T, c0, H, { quick: true, onPhase: PH });
+        if (r0) { let lo = cond.occMax + 1, hi = Math.round(r0.occ); while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (AniimoCalc.calc(T, Object.assign({}, cond, { occMax: mid }), H, { quick: true, onPhase: PH })) hi = mid; else lo = mid + 1; } occMin = hi; } }
+      postMessage({ id, type: 'none', why: occMin ? [] : why(T, cond, PH), occMin }); return; }
     // 11/29 ユーザー: ヒーターとクーラーを重ねる配置は、範囲の重なりのルール(ほかの設備の範囲にかけない)で実際に並べられるか確かめる。
     //   並べられなければ、その組み合わせ(とそれより多く置くもの)を除いて解き直す
     let envBad = false;
